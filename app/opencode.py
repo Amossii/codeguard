@@ -1,0 +1,147 @@
+"""管理一个本地 OpenCode 子进程，并转发单次任务的 SSE 事件。"""
+
+import asyncio
+import json
+import os
+from pathlib import Path
+import re
+from contextlib import suppress
+
+import httpx
+import anyio
+
+WORKSPACE_ROOT = Path(__file__).resolve().parents[1] / "opencode_tmp"
+
+
+# 输入：事件名和 JSON 数据；输出：一个完整 SSE 帧。
+def sse(event: str, data: dict) -> str:
+    return f"event: {event}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
+
+
+# 输入：相对目录；输出：任务目录；拒绝绝对路径、越界路径及指向外部的符号链接。
+def workspace(directory: str) -> Path:
+    root = WORKSPACE_ROOT.resolve()
+    path = (root / directory).resolve()
+    if Path(directory).is_absolute() or path == root or not path.is_relative_to(root):
+        raise ValueError("directory 必须是 opencode_tmp 下的相对目录，例如 binary-search")
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+class OpenCode:
+    """持有进程、HTTP 客户端和启动锁；同一 FastAPI 进程复用一个 Server。"""
+
+    # 输入：无；初始化尚未启动的状态。
+    def __init__(self):
+        self.process = None
+        self.client = None
+        self.url = None
+        self.lock = asyncio.Lock()
+
+    # 输入：无；输出：Server URL；重复调用复用仍在运行的进程。
+    async def start(self) -> str:
+        async with self.lock:
+            if self.process is not None and self.process.returncode is None:
+                return self.url
+            await self.stop()
+            WORKSPACE_ROOT.mkdir(parents=True, exist_ok=True)
+            env = os.environ.copy()
+            # 仅覆盖本子进程的权限配置，保留用户的模型及凭据配置。
+            config = json.loads(env.get("OPENCODE_CONFIG_CONTENT", "{}"))
+            config["permission"] = {
+                "*": "deny", "read": "allow", "edit": "allow",
+                "glob": "allow", "grep": "allow", "list": "allow",
+                "todowrite": "allow", "external_directory": "deny",
+            }
+            env["OPENCODE_CONFIG_CONTENT"] = json.dumps(config)
+            self.process = await asyncio.create_subprocess_exec(
+                "opencode", "serve", "--hostname", "127.0.0.1", "--port", "0",
+                cwd=WORKSPACE_ROOT, env=env,
+                stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
+            )
+            try:
+                async with asyncio.timeout(30):
+                    while line := await self.process.stdout.readline():
+                        match = re.search(rb"http://127\.0\.0\.1:\d+", line)
+                        if match:
+                            self.url = match[0].decode()
+                            break
+                    else:
+                        raise RuntimeError("OpenCode 启动失败，请检查本机 OpenCode 配置")
+                password = env.get("OPENCODE_SERVER_PASSWORD")
+                auth = (env.get("OPENCODE_SERVER_USERNAME", "opencode"), password) if password else None
+                self.client = httpx.AsyncClient(
+                    base_url=self.url, auth=auth, trust_env=False,
+                    timeout=httpx.Timeout(30, read=None),
+                )
+                response = await self.client.get("/global/health")
+                response.raise_for_status()
+                return self.url
+            except BaseException:
+                await self.stop()
+                raise
+
+    # 输入：无；输出：无；应用退出时关闭连接并回收子进程。
+    async def stop(self):
+        if self.client is not None:
+            await self.client.aclose()
+            self.client = None
+        if self.process is not None and self.process.returncode is None:
+            self.process.terminate()
+            try:
+                await asyncio.wait_for(self.process.wait(), timeout=5)
+            except TimeoutError:
+                self.process.kill()
+                await self.process.wait()
+        self.process = None
+        self.url = None
+
+    # 输入：目录、需求；输出：SSE 帧；先订阅事件，再异步提交，直到任务空闲或错误。
+    async def run(self, path: Path, prompt: str):
+        client = self.client
+        params = {"directory": str(path)}
+        session_id = None
+        finished = False
+        try:
+            response = await client.post("/session", params=params, json={"title": prompt[:80]})
+            response.raise_for_status()
+            session_id = response.json()["id"]
+            yield sse("session", {"session_id": session_id, "directory": str(path)})
+            async with client.stream("GET", "/event", params=params) as events:
+                events.raise_for_status()
+                # /event 返回响应头时订阅已建立，之后再提交，避免漏掉开头的增量。
+                response = await client.post(
+                    f"/session/{session_id}/prompt_async", params=params,
+                    json={"parts": [{"type": "text", "text": prompt}]},
+                )
+                response.raise_for_status()
+                data_lines = []
+                async for line in events.aiter_lines():
+                    if line.startswith("data:"):
+                        data_lines.append(line[5:].lstrip())
+                    elif not line and data_lines:
+                        event = json.loads("\n".join(data_lines))
+                        data_lines.clear()
+                        properties = event.get("properties", {})
+                        if properties.get("sessionID") != session_id:
+                            continue
+                        kind = event["type"]
+                        yield sse(kind, event)
+                        if kind == "session.error":
+                            return
+                        if kind == "session.idle" or (
+                            kind == "session.status" and properties["status"]["type"] == "idle"
+                        ):
+                            finished = True
+                            yield sse("done", {"session_id": session_id})
+                            return
+                yield sse("error", {"message": "OpenCode 事件连接提前关闭"})
+        except (httpx.HTTPError, ValueError, KeyError) as exc:
+            yield sse("error", {"message": str(exc)})
+        finally:
+            if session_id and not finished:
+                # 断开连接或发生异常时，不让任务继续在后台修改文件。
+                with anyio.CancelScope(shield=True):
+                    with suppress(httpx.HTTPError, TimeoutError):
+                        async with asyncio.timeout(5):
+                            await client.post(f"/session/{session_id}/abort", params=params)
