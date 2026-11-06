@@ -10,6 +10,28 @@ from app.opencode import OpenCode
 
 
 class StreamTests(unittest.IsolatedAsyncioTestCase):
+    # 验证角色与 Session 权限确实进入 HTTP 请求，reviewer 禁写、fixer 仅指定文件可写。
+    async def test_agent_permissions_are_sent_to_server(self):
+        bodies = []
+
+        def handle(request):
+            if request.url.path == "/path":
+                return httpx.Response(200, json={"worktree": "/tmp"})
+            if request.url.path == "/session":
+                bodies.append(json.loads(request.content))
+                return httpx.Response(200, json={"id": "ses_test"})
+            return httpx.Response(204)
+
+        manager = OpenCode()
+        async with httpx.AsyncClient(base_url="http://test", transport=httpx.MockTransport(handle)) as client:
+            manager.client = client
+            for role, files in [("security-reviewer", None), ("security-fixer", ["orders.py"])]:
+                stream = manager.run(Path("/tmp/task"), "test", role, files)
+                await anext(stream)
+                await stream.aclose()
+        self.assertEqual(bodies[0]["permission"][0], {"permission": "edit", "pattern": "*", "action": "deny"})
+        self.assertEqual(bodies[1]["permission"][-1], {"permission": "edit", "pattern": "task/orders.py", "action": "allow"})
+
     # 输入：模拟上游事件；输出：客户端 SSE；验证订阅先于任务提交及跨 Session 过滤。
     async def test_subscribe_before_prompt_and_filter_events(self):
         calls = []

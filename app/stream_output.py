@@ -10,6 +10,7 @@ class Output:
     def __init__(self):
         self.roles = {}
         self.texts = {}
+        self.part_types = {}
         self.tools = set()
         self.status = None
         self.failed = False
@@ -18,7 +19,35 @@ class Output:
     # 输入：SSE 事件名和数据；输出：即时打印中文进度、文字增量或工具修改内容。
     def show(self, kind, data):
         props = data.get("properties", {})
-        if kind == "session":
+        if kind.startswith("task.") or kind in ("phase.started", "finding.created", "validation.result"):
+            payload = data.get("data", {})
+            if kind == "finding.created":
+                labels = {"confirmed": "已确认", "unverified": "待验证", "fixed": "已修复并验证",
+                          "unresolved": "未解决"}
+                print(f"\n[{labels.get(payload['status'], payload['status'])}] "
+                      f"{payload['file']}:{payload['line']} {payload['title']}", flush=True)
+            elif kind == "validation.result":
+                result = payload["result"]
+                passed = sum(case["passed"] for case in result["cases"])
+                print(f"\n{payload['message']}：{passed}/{len(result['cases'])} 项通过", flush=True)
+                for case in result["cases"]:
+                    if not case["passed"]:
+                        print(f"  未通过：{case['name']}，实际结果：{case.get('actual', case.get('error'))}", flush=True)
+            else:
+                print(f"\n{payload.get('message', kind)}", flush=True)
+                if payload.get("report_directory"):
+                    print(f"证据目录：{payload['report_directory']}", flush=True)
+                if kind == "task.completed":
+                    labels = {"confirmed": "已确认，尚未修复", "unverified": "待验证",
+                              "fixed": "已修复并验证", "unresolved": "未解决"}
+                    for item in payload.get("findings", []):
+                        print(f"  {item['file']}:{item['line']} → {labels.get(item['status'], item['status'])}", flush=True)
+                    print(f"报告：{payload['report']}", flush=True)
+                    self.done = True
+                elif kind == "task.failed":
+                    print(f"报告：{payload['report']}", flush=True)
+                    self.failed = True
+        elif kind == "session":
             print(f"工作目录：{data['directory']}\n任务已提交，等待 OpenCode…", flush=True)
         elif kind == "message.updated":
             info = props.get("info", {})
@@ -34,11 +63,12 @@ class Output:
         elif kind == "message.part.delta" and props.get("field") == "text":
             key = props["partID"]
             delta = props.get("delta", "")
-            if self.roles.get(props.get("messageID")) == "assistant":
+            if self.roles.get(props.get("messageID")) == "assistant" and self.part_types.get(key) == "text":
                 self.texts[key] = self.texts.get(key, "") + delta
                 print(delta, end="", flush=True)
         elif kind == "message.part.updated":
             part = props.get("part", {})
+            self.part_types[part.get("id")] = part.get("type")
             if part.get("type") == "text" and self.roles.get(part.get("messageID")) == "assistant":
                 key = part["id"]
                 text = part.get("text", "")
@@ -77,11 +107,11 @@ class Output:
                 print(inputs.get("content", ""), flush=True)
             elif name == "edit":
                 diff = difflib.unified_diff(
-                    inputs.get("oldString", "").splitlines(keepends=True),
-                    inputs.get("newString", "").splitlines(keepends=True),
-                    fromfile="修改前", tofile="修改后",
+                    inputs.get("oldString", "").splitlines(),
+                    inputs.get("newString", "").splitlines(),
+                    fromfile="修改前", tofile="修改后", lineterm="",
                 )
-                print("".join(diff), flush=True)
+                print("\n".join(diff), flush=True)
             elif name == "apply_patch":
                 print(inputs.get("patchText", ""), flush=True)
         elif status == "completed":

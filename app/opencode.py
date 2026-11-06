@@ -11,6 +11,7 @@ import httpx
 import anyio
 
 WORKSPACE_ROOT = Path(__file__).resolve().parents[1] / "opencode_tmp"
+PROJECT_ROOT = WORKSPACE_ROOT.parent
 
 
 # 输入：事件名和 JSON 数据；输出：一个完整 SSE 帧。
@@ -53,6 +54,17 @@ class OpenCode:
                 "glob": "allow", "grep": "allow", "list": "allow",
                 "todowrite": "allow", "external_directory": "deny",
             }
+            # 专用角色与任务源码分开维护；不覆盖用户的模型和 provider 配置。
+            config.setdefault("agent", {})
+            for name, template, edit in [
+                ("security-reviewer", "detect.md", "deny"),
+                ("security-fixer", "repair.md", "allow"),
+            ]:
+                config["agent"][name] = {
+                    "description": f"CodeGuard {name}", "mode": "primary",
+                    "prompt": (PROJECT_ROOT / "prompts" / template).read_text(),
+                    "permission": {**config["permission"], "edit": edit, "glob": "deny", "grep": "deny"},
+                }
             env["OPENCODE_CONFIG_CONTENT"] = json.dumps(config)
             self.process = await asyncio.create_subprocess_exec(
                 "opencode", "serve", "--hostname", "127.0.0.1", "--port", "0",
@@ -97,22 +109,46 @@ class OpenCode:
         self.url = None
 
     # 输入：目录、需求；输出：SSE 帧；先订阅事件，再异步提交，直到任务空闲或错误。
-    async def run(self, path: Path, prompt: str):
+    async def run(self, path: Path, prompt: str, agent: str | None = None,
+                  edit_files: list[str] | None = None):
         client = self.client
         params = {"directory": str(path)}
         session_id = None
         finished = False
         try:
-            response = await client.post("/session", params=params, json={"title": prompt[:80]})
+            body = {"title": prompt[:80]}
+            if agent:
+                location = await client.get("/path", params=params)
+                location.raise_for_status()
+                worktree = location.json()["worktree"]
+                relative = os.path.relpath(path, worktree)
+                body["agent"] = agent
+                # Session 再次收紧权限：reviewer 不可写；fixer 仅可改明确确认的文件。
+                body["permission"] = [{"permission": "edit", "pattern": "*", "action": "deny"}]
+                # 本机 1.19.5 的文件权限按 worktree 相对路径匹配，而不是绝对路径。
+                body["permission"] += [
+                    {"permission": "read", "pattern": "*", "action": "deny"},
+                    {"permission": "read", "pattern": relative, "action": "allow"},
+                    {"permission": "read", "pattern": f"{relative}/*.py", "action": "allow"},
+                ]
+                if agent == "security-fixer":
+                    body["permission"] += [
+                        {"permission": "edit", "pattern": os.path.relpath(path / file, worktree), "action": "allow"}
+                        for file in (edit_files or [])
+                    ]
+            response = await client.post("/session", params=params, json=body)
             response.raise_for_status()
             session_id = response.json()["id"]
             yield sse("session", {"session_id": session_id, "directory": str(path)})
             async with client.stream("GET", "/event", params=params) as events:
                 events.raise_for_status()
                 # /event 返回响应头时订阅已建立，之后再提交，避免漏掉开头的增量。
+                prompt_body = {"parts": [{"type": "text", "text": prompt}]}
+                if agent:
+                    prompt_body["agent"] = agent
                 response = await client.post(
                     f"/session/{session_id}/prompt_async", params=params,
-                    json={"parts": [{"type": "text", "text": prompt}]},
+                    json=prompt_body,
                 )
                 response.raise_for_status()
                 data_lines = []

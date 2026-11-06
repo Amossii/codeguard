@@ -1,10 +1,25 @@
 # CodeGuard
 
-使用 uv 管理依赖的最小 FastAPI 服务，使用 Python 3.12。
+使用 uv 管理依赖的 FastAPI 代码检测与修复实验项目，使用 Python 3.12。
 
 项目将逐步实现“用户需求 + 代码仓库 → 漏洞检测 → 修复 → 验证”。
 系统职责、状态流转和分阶段实施清单见 [设计与实施计划](docs/design.md)。
-当前已实现 OpenCode 执行与流式输出，安全检测流程尚待按计划接入。
+当前 v0.2 已接入 Prompt、检测/修复 Agent、Bandit 扫描与固定 SQL 样例验收。
+完整改动、执行流程和验证结果见 [v0.2 说明](docs/v0.2.md)。
+
+## 检测与修复实验
+
+先在一个终端运行 `./start.sh`，等待服务就绪；另一个终端执行：
+
+```bash
+./prepare_demo.sh sql-demo
+./check.sh sql-demo '只查询当前用户的订单，名称允许引号，任何输入不能读取他人订单。' repair sql-demo
+```
+
+脚本持续显示检测、代码修改和验收结果，最终报告位于 `artifacts/<task_id>/`。
+只检测时将 `repair` 换成 `detect`。准备脚本不会覆盖已有目录；再次实验可使用新目录名。
+最后一个 `sql-demo` 是专用验收配置，仅适用于示例的函数契约。
+其他可信 Python 仓库省略该参数，候选问题会保留为未验证，不自动修复。
 
 ## 一键启动
 
@@ -62,14 +77,18 @@ curl http://127.0.0.1:8000/health
 app/
   __init__.py
   main.py          # FastAPI 实例和路由
+  opencode.py      # Server、Session 和权限适配
+  tasks.py         # 检测、修复、验证和证据保存
+  checks.py        # 扫描和固定验收工具
+  stream_output.py # 终端实时输出
 pyproject.toml     # 项目元数据和直接依赖
 uv.lock            # 锁定直接及间接依赖版本，应提交版本控制
 .python-version    # Python 版本选择
 ```
 
 Uvicorn 接收 HTTP 请求，交给 FastAPI 根据路径调用函数，
-FastAPI 将返回的字典序列化为 JSON。当前接口不保存可变状态，
-连续调用互不影响。后续添加业务接口时，可根据实际复杂度拆分路由。
+FastAPI 将普通路由返回的字典序列化为 JSON，生成与检测路由使用 SSE。
+`/` 和 `/health` 不保存业务状态；任务流程保存当前占用状态，并将报告写入证据目录。
 
 ## 依赖管理
 
@@ -133,8 +152,8 @@ curl -N --fail-with-body http://127.0.0.1:8000/opencode/run \
 
 当前允许文件读取、搜索和编辑，禁止 shell、子任务、外部目录及其他工具，
 因此模型不能自行运行测试命令。工作目录与工具权限不是操作系统沙箱。
-验证版只在本机、单个 Uvicorn worker 下使用；暂不提供重连回放、
-任务队列或同目录并发写入协调，同一目录的任务请顺序提交。
+验证版只在本机、单个 Uvicorn worker 下使用；不提供重连回放或任务队列。
+同一进程一次运行一个生成或检测任务，重复提交返回 409。
 任务执行期间修改项目源码触发 `--reload` 会中止 Server 和任务。
 
 接口参考：https://opencode.ai/docs/server/ 。
@@ -145,5 +164,5 @@ curl -N --fail-with-body http://127.0.0.1:8000/opencode/run \
 uv run python -m unittest discover -s tests -v
 ```
 
-自动化测试使用模拟 HTTP 上游，验证订阅顺序、事件过滤及断开清理，
-不会调用真实模型。实际生成效果需使用上述 curl 命令验证。
+自动化测试使用模拟模型/HTTP 上游与真实扫描和验收工具，覆盖事件转发、
+权限参数、检测修复状态与失败场景，不调用真实模型。
