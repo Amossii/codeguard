@@ -12,11 +12,37 @@ import anyio
 
 WORKSPACE_ROOT = Path(__file__).resolve().parents[1] / "opencode_tmp"
 PROJECT_ROOT = WORKSPACE_ROOT.parent
+# OpenCode 1.19.5 默认另限 32000；使用很高的客户端上限，由模型能力上限裁剪。
+DEFAULT_OUTPUT_TOKEN_MAX = "2147483647"
 
 
 # 输入：事件名和 JSON 数据；输出：一个完整 SSE 帧。
 def sse(event: str, data: dict) -> str:
     return f"event: {event}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
+
+
+# 输入：角色原始结果；输出：最终 JSON；兼容单个 JSON 围栏，但拒绝模糊的多个结果。
+def structured_result(result: dict) -> dict:
+    finish = result.get("finish_reason")
+    if finish == "length":
+        raise ValueError("模型达到输出 token 上限，审查结果不完整；请调整模型输出/推理预算或缩小单次审查范围")
+    if result.get("model_error"):
+        raise ValueError(f"模型执行失败：{result['model_error']}")
+    if finish not in (None, "stop"):
+        raise ValueError(f"模型未正常完成回复：finish={finish}")
+    text = result.get("final_text", result.get("text", "")).strip()
+    if not text:
+        raise ValueError("模型没有返回最终 JSON 正文，不能判定审查或测试设计通过")
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError:
+        blocks = re.findall(r"```(?:json)?\s*\n(.*?)```", text, re.DOTALL)
+        if len(blocks) != 1:
+            raise
+        data = json.loads(blocks[0])
+    if not isinstance(data, dict):
+        raise ValueError("角色最终回复必须为 JSON 对象")
+    return data
 
 
 # 输入：相对目录；输出：任务目录；拒绝绝对路径、越界路径及指向外部的符号链接。
@@ -38,6 +64,7 @@ class OpenCode:
         self.client = None
         self.url = None
         self.lock = asyncio.Lock()
+        self.allow_test_command = False
 
     # 输入：无；输出：Server URL；重复调用复用仍在运行的进程。
     async def start(self) -> str:
@@ -47,6 +74,7 @@ class OpenCode:
             await self.stop()
             WORKSPACE_ROOT.mkdir(parents=True, exist_ok=True)
             env = os.environ.copy()
+            env.setdefault("OPENCODE_EXPERIMENTAL_OUTPUT_TOKEN_MAX", DEFAULT_OUTPUT_TOKEN_MAX)
             # 仅覆盖本子进程的权限配置，保留用户的模型及凭据配置。
             config = json.loads(env.get("OPENCODE_CONFIG_CONTENT", "{}"))
             config["permission"] = {
@@ -84,6 +112,8 @@ class OpenCode:
                 auth = (env.get("OPENCODE_SERVER_USERNAME", "opencode"), password) if password else None
                 self.client = httpx.AsyncClient(
                     base_url=self.url, auth=auth, trust_env=False,
+                    # 每个并发会话长期占用事件连接，容量由任务准入控制。
+                    limits=httpx.Limits(max_connections=None, max_keepalive_connections=20),
                     timeout=httpx.Timeout(30, read=None),
                 )
                 response = await self.client.get("/global/health")
@@ -110,7 +140,7 @@ class OpenCode:
 
     # 输入：目录、需求；输出：SSE 帧；先订阅事件，再异步提交，直到任务空闲或错误。
     async def run(self, path: Path, prompt: str, agent: str | None = None,
-                  edit_files: list[str] | None = None):
+                  edit_files: list[str] | None = None, read_files: list[str] | None = None):
         client = self.client
         params = {"directory": str(path)}
         session_id = None
@@ -123,19 +153,23 @@ class OpenCode:
                 worktree = location.json()["worktree"]
                 relative = os.path.relpath(path, worktree)
                 body["agent"] = agent
-                # Session 再次收紧权限：reviewer 不可写；fixer 仅可改明确确认的文件。
+                # Session 再次收紧权限：reviewer 不可写；fixer 仅可改本轮发现涉及的文件。
                 body["permission"] = [{"permission": "edit", "pattern": "*", "action": "deny"}]
                 # 本机 1.19.5 的文件权限按 worktree 相对路径匹配，而不是绝对路径。
+                body["permission"].append({"permission": "read", "pattern": "*", "action": "deny"})
+                # 任务流程显式传入快照文件，嵌套目录也使用准确的 worktree 相对路径。
+                patterns = ([os.path.relpath(path / file, worktree) for file in read_files]
+                            if read_files is not None else [relative, f"{relative}/*.py"])
                 body["permission"] += [
-                    {"permission": "read", "pattern": "*", "action": "deny"},
-                    {"permission": "read", "pattern": relative, "action": "allow"},
-                    {"permission": "read", "pattern": f"{relative}/*.py", "action": "allow"},
+                    {"permission": "read", "pattern": pattern, "action": "allow"} for pattern in patterns
                 ]
-                if agent == "security-fixer":
+                if agent == "security-fixer" or agent == "test-writer":
                     body["permission"] += [
                         {"permission": "edit", "pattern": os.path.relpath(path / file, worktree), "action": "allow"}
                         for file in (edit_files or [])
                     ]
+                if self.allow_test_command and agent in {"test-writer", "security-fixer"}:
+                    body["permission"].append({"permission": "bash", "pattern": "codeguard-test", "action": "allow"})
             response = await client.post("/session", params=params, json=body)
             response.raise_for_status()
             session_id = response.json()["id"]

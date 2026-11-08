@@ -1,16 +1,16 @@
 """FastAPI 应用入口和最小路由。"""
 
 from contextlib import aclosing, asynccontextmanager
-from typing import Literal
 
 import httpx
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from starlette.background import BackgroundTask
 
 from app.opencode import OpenCode, workspace
-from app.tasks import TaskRunner, snapshot
+from app.scheduling import AdmissionError
+from app.tasks import DEFAULT_TIMEOUT_SECONDS, MAX_TIMEOUT_SECONDS, TaskRunner, snapshot
 
 opencode = OpenCode()
 tasks = TaskRunner(opencode)
@@ -24,7 +24,7 @@ async def lifespan(app: FastAPI):
     finally:
         await opencode.stop()
 
-app = FastAPI(title="CodeGuard", version="0.2.0", lifespan=lifespan)
+app = FastAPI(title="CodeGuard", version="0.6.0", lifespan=lifespan)
 
 
 class CodeRequest(BaseModel):
@@ -33,13 +33,22 @@ class CodeRequest(BaseModel):
 
 
 class TaskRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     directory: str = Field(min_length=1, max_length=200)
-    requirement: str = Field(min_length=1, max_length=20000)
-    mode: Literal["detect", "repair"] = "detect"
-    verification_profile: Literal["sql-demo"] | None = None
+    requirement: str | None = Field(default="", max_length=20000)
+    max_rounds: int = Field(default=3, ge=1, le=10)
+    timeout_seconds: int = Field(default=DEFAULT_TIMEOUT_SECONDS, ge=1, le=MAX_TIMEOUT_SECONDS)
+
+    # 输入：可省略的需求；输出：统一空串或去首尾空白的文本；其他类型交给模型校验拒绝。
+    @field_validator("requirement", mode="before")
+    @classmethod
+    def normalize_requirement(cls, value):
+        if value is None:
+            return ""
+        return value.strip() if isinstance(value, str) else value
 
 
-# 输入：可信 Python 仓库、需求、模式；输出：检测到验证的实时事件，实验版一次一个任务。
+# 输入：可信多语言仓库、需求与预算；输出：检测到验证的实时事件，按项目互斥并限制总并发。
 @app.post("/tasks/run")
 async def run_task(request: TaskRequest):
     if opencode.client is None or opencode.process is None or opencode.process.returncode is not None:
@@ -50,11 +59,12 @@ async def run_task(request: TaskRequest):
     except (ValueError, OSError) as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     try:
-        task_id = tasks.reserve()
-    except RuntimeError as exc:
-        raise HTTPException(status_code=409, detail=str(exc)) from exc
+        task_id = tasks.reserve(path)
+    except AdmissionError as exc:
+        raise HTTPException(status_code=exc.status_code, detail={"code": exc.code, "message": str(exc)},
+                            headers={"Retry-After": "5"} if exc.status_code == 429 else None) from exc
     return StreamingResponse(
-        tasks.run(task_id, path, request.requirement, request.mode, request.verification_profile),
+        tasks.run(task_id, path, request.requirement, request.max_rounds, request.timeout_seconds),
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
         background=BackgroundTask(tasks.release, task_id),
@@ -80,11 +90,12 @@ async def run_opencode(request: CodeRequest):
     if opencode.client is None or opencode.process is None or opencode.process.returncode is not None:
         raise HTTPException(status_code=409, detail="请先调用 POST /opencode/start")
     try:
-        task_id = tasks.reserve()
-    except RuntimeError as exc:
-        raise HTTPException(status_code=409, detail=str(exc)) from exc
+        task_id = tasks.reserve(path, "generate")
+    except AdmissionError as exc:
+        raise HTTPException(status_code=exc.status_code, detail={"code": exc.code, "message": str(exc)},
+                            headers={"Retry-After": "5"} if exc.status_code == 429 else None) from exc
 
-    # 旧生成入口与检测任务共享占位，避免同时修改目录；关闭时同步回收底层流。
+    # 旧生成入口与检测任务共享容量和目录锁；关闭时同步回收底层流。
     async def stream():
         try:
             async with aclosing(opencode.run(path, request.prompt)) as frames:
@@ -98,6 +109,12 @@ async def run_opencode(request: CodeRequest):
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
         background=BackgroundTask(tasks.release, task_id),
     )
+
+
+# 输入：无；输出：当前服务进程的并发配置、活动任务及剩余容量。
+@app.get("/tasks")
+async def task_status() -> dict:
+    return tasks.registry.status()
 
 
 # 输入：无；输出：服务名称；作用：验证 API 可以访问。

@@ -5,3 +5,8 @@ __pycache__/
 .env
 opencode_tmp/
 artifacts/
+
+# CodeGuard managed tool binaries and package installations
+.tools/
+node_modules/
+.ruff_cache/

@@ -19,3 +19,15 @@ class OutputTests(unittest.TestCase):
                 output.show("message.part.delta", {"properties": {"partID": key, "messageID": "m", "field": "text", "delta": delta}})
                 output.show("message.part.updated", {"properties": {"part": {"id": key, "messageID": "m", "type": kind, "text": delta}}})
         self.assertEqual(stream.getvalue(), "hello")
+
+    # 达到预算不是成功；终端必须打印停止原因、报告和未复检提示。
+    def test_stopped_task_is_not_success(self):
+        output = Output()
+        stream = StringIO()
+        with redirect_stdout(stream):
+            output.show("task.stopped", {"data": {"message": "达到时间上限", "report": "report.md",
+                                                "detection_current": False}})
+        self.assertTrue(output.failed)
+        self.assertFalse(output.done)
+        self.assertIn("尚未完成复检", stream.getvalue())
+        self.assertIn("report.md", stream.getvalue())

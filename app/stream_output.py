@@ -19,13 +19,21 @@ class Output:
     # 输入：SSE 事件名和数据；输出：即时打印中文进度、文字增量或工具修改内容。
     def show(self, kind, data):
         props = data.get("properties", {})
-        if kind.startswith("task.") or kind in ("phase.started", "finding.created", "validation.result"):
+        if kind.startswith("task.") or kind in ("phase.started", "finding.created", "validation.result", "checks.completed", "tests.result"):
             payload = data.get("data", {})
             if kind == "finding.created":
                 labels = {"confirmed": "已确认", "unverified": "待验证", "fixed": "已修复并验证",
-                          "unresolved": "未解决"}
+                          "unresolved": "待修复或复检"}
                 print(f"\n[{labels.get(payload['status'], payload['status'])}] "
                       f"{payload['file']}:{payload['line']} {payload['title']}", flush=True)
+            elif kind == "tests.result":
+                print(f"\n{payload['message']}：{'通过' if payload['result']['passed'] else '未通过'}", flush=True)
+                for name, suite in payload["result"]["suites"].items():
+                    print(f"  {name}：{suite['status']}；用例 {suite['tests']}；退出码 {suite['exit_code']}", flush=True)
+            elif kind == "checks.completed":
+                print(f"\n{payload['message']}", flush=True)
+                for check in payload.get("checks", []):
+                    print(f"  {check['tool']}：{check['status']} {check.get('reason', '')}", flush=True)
             elif kind == "validation.result":
                 result = payload["result"]
                 passed = sum(case["passed"] for case in result["cases"])
@@ -39,12 +47,16 @@ class Output:
                     print(f"证据目录：{payload['report_directory']}", flush=True)
                 if kind == "task.completed":
                     labels = {"confirmed": "已确认，尚未修复", "unverified": "待验证",
-                              "fixed": "已修复并验证", "unresolved": "未解决"}
+                              "fixed": "已修复并验证", "unresolved": "待修复或复检"}
                     for item in payload.get("findings", []):
                         print(f"  {item['file']}:{item['line']} → {labels.get(item['status'], item['status'])}", flush=True)
                     print(f"报告：{payload['report']}", flush=True)
                     self.done = True
-                elif kind == "task.failed":
+                elif kind in ("task.failed", "task.stopped"):
+                    for gap in payload.get("coverage_gaps", []):
+                        print(f"  未覆盖 {gap['tool']}：{gap['reason']}", flush=True)
+                    if not payload.get("detection_current", True):
+                        print("当前修改尚未完成复检，请查看逐轮证据。", flush=True)
                     print(f"报告：{payload['report']}", flush=True)
                     self.failed = True
         elif kind == "session":
@@ -98,12 +110,14 @@ class Output:
         name = part.get("tool", "")
         names = {"write": "写入文件", "edit": "修改文件", "read": "读取文件",
                  "apply_patch": "应用代码补丁", "glob": "查找文件", "grep": "搜索代码",
-                 "todowrite": "更新任务清单"}
+                 "todowrite": "更新任务清单", "bash": "运行测试命令"}
         inputs = state.get("input", {})
         path = inputs.get("filePath") or inputs.get("path") or ""
         if status == "running":
             print(f"\n\n正在{names.get(name, name)}：{path}", flush=True)
-            if name == "write":
+            if name == "bash":
+                print(inputs.get("command", ""), flush=True)
+            elif name == "write":
                 print(inputs.get("content", ""), flush=True)
             elif name == "edit":
                 diff = difflib.unified_diff(

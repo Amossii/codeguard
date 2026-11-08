@@ -1,12 +1,27 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# 无参数；切换到脚本所在目录，保证从任意目录启动时都使用本项目。
+# 输入：可选 --install-only；作用：一键准备工具链，默认继续启动服务。
+if (( $# > 1 )) || { (( $# == 1 )) && [[ "$1" != "--install-only" ]]; }; then
+    echo "用法：$0 [--install-only]" >&2
+    exit 1
+fi
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
+# 放宽 OpenCode 客户端输出预算；实际请求仍受模型声明和服务端限制。
+export OPENCODE_EXPERIMENTAL_OUTPUT_TOKEN_MAX="${OPENCODE_EXPERIMENTAL_OUTPUT_TOKEN_MAX:-2147483647}"
+export CODEGUARD_MAX_CONCURRENT_TASKS="${CODEGUARD_MAX_CONCURRENT_TASKS:-8}"
+# 配置错误应在下载和构建前失败。
+if [[ ! "$CODEGUARD_MAX_CONCURRENT_TASKS" =~ ^[0-9]+$ ]] || [[ ! "$CODEGUARD_MAX_CONCURRENT_TASKS" =~ [1-9] ]]; then
+    echo "CODEGUARD_MAX_CONCURRENT_TASKS 必须为正整数。" >&2
+    exit 1
+fi
 port="${PORT:-8000}"
 base_url="http://127.0.0.1:${port}"
 
-uv sync --locked
+./scripts/install-tools.sh
+./scripts/build-python-sandbox.sh
+source ./scripts/toolchain-env.sh
+if [[ "${1:-}" == "--install-only" ]]; then exit 0; fi
 
 # 输入：后台服务 PID；作用：退出时让 FastAPI 执行清理，停止 OpenCode。
 cleanup() {
@@ -53,6 +68,6 @@ echo "正在启动 OpenCode Server…"
 curl --noproxy '*' --fail-with-body --silent --show-error --max-time 40 \
     -X POST "$base_url/opencode/start"
 echo
-echo "服务已就绪，接口文档：$base_url/docs"
+echo "服务已就绪，最多并发 $CODEGUARD_MAX_CONCURRENT_TASKS 个任务；接口文档：$base_url/docs"
 echo "按 Ctrl+C 停止 FastAPI 和 OpenCode Server。"
 wait "$server_pid"
