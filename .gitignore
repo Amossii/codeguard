@@ -1,12 +1,60 @@
+# Python 环境与缓存
 .venv/
 __pycache__/
 *.py[cod]
 .pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.tox/
+.nox/
+
+# 本地环境配置和凭据；可上传不含密钥的配置模板
 .env
+.env.*
+!.env.example
+!.env.*.example
+!.env.template
+*.pem
+*.key
+*.p12
+*.pfx
+/id_rsa
+/id_ed25519
+/secrets/
+
+# 运行状态、工具、实验输入与产物
 opencode_tmp/
 artifacts/
-
-# CodeGuard managed tool binaries and package installations
 .tools/
+.codeguard/
 node_modules/
-.ruff_cache/
+verification/
+humaneval/
+docs/
+sample/
+
+# 个人仓库测试入口及依赖本地实验目录的测试
+/hello.sh
+/tests/test_project_matrix.py
+/tests/test_humaneval_quota_watchdog.py
+
+# 日志、进程记录、构建及测试覆盖率产物
+*.log
+*.pid
+*.pid.lock
+/logs/
+/build/
+/dist/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+
+# 编辑器和操作系统生成的本地文件
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~

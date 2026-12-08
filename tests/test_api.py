@@ -1,134 +1,238 @@
-"""校验任务接口的就绪、输入与占用边界，不调用真实模型。"""
+"""任务 API：独立执行、查询、重连、取消与锁；不创建模型或 Docker。"""
 
-from pathlib import Path
-from types import SimpleNamespace
+import asyncio
+import socket
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 import httpx
+import uvicorn
 
-from app.main import app, opencode, tasks
+from app import main
+from app.state import StateStore
+from app.workflow.scheduling import TaskRegistry
+from app.workflow.task_service import TaskService
+
+
+class ControlledRunner:
+    # 输入存储；用显式闸门控制后台工作流，仅用于验证任务生命周期。
+    def __init__(self, store):
+        self.store = store
+        self.registry = TaskRegistry()
+        self.started = asyncio.Event()
+        self.finish = asyncio.Event()
+        self.shutting_down = False
+
+    def reserve(self, path):
+        return self.registry.reserve(path)
+
+    async def release(self, task_id):
+        self.registry.release(task_id)
+
+    # 输入任务参数；落盘生命周期事件，订阅者可以完全不消费。
+    async def run(self, task_id, path, **kwargs):
+        self.store.publish(task_id, 'task_status', {'status': 'running'})
+        self.started.set()
+        await self.finish.wait()
+        self.store.publish(task_id, 'task_completed', {'status': 'completed', 'reason': 'passed'})
+        if False:
+            yield ''
 
 
 class ApiTests(unittest.IsolatedAsyncioTestCase):
-    # 进程存在但 HTTP 客户端未就绪时，拒绝任务，避免启动竞争。
-    async def test_starting_server_is_not_ready(self):
-        async with httpx.AsyncClient(transport=httpx.ASGITransport(app), base_url="http://test") as client:
-            with patch.object(opencode, "process", SimpleNamespace(returncode=None)), patch.object(opencode, "client", None):
-                for route, payload in [
-                    ("/tasks/run", {"directory": "demo", "requirement": "test"}),
-                    ("/opencode/run", {"directory": "demo", "prompt": "test"}),
-                ]:
-                    response = await client.post(route, json=payload)
-                    self.assertEqual(response.status_code, 409)
+    # 输入临时目录；独立替换服务全局依赖，使用真实 SQLite、项目锁和 HTTP 路由。
+    async def asyncSetUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        root = Path(self.temp.name)
+        self.store = StateStore(root / 'state')
+        self.source = root / 'source'
+        self.source.mkdir()
+        (self.source / 'main.any').write_text('hello')
+        self.runner = ControlledRunner(self.store)
+        self.service = TaskService(self.runner, self.store)
+        self.patches = [patch.object(main, 'store', self.store), patch.object(main, 'tasks', self.runner),
+                        patch.object(main, 'service', self.service), patch.object(main, 'workspace', return_value=self.source)]
+        for value in self.patches:
+            value.start()
+        self.client = httpx.AsyncClient(transport=httpx.ASGITransport(main.app), base_url='http://test')
 
-    # 目录越界、废弃参数和重复占用都应在开始流式响应前返回 HTTP 错误。
-    async def test_task_input_and_busy_validation(self):
-        async with httpx.AsyncClient(transport=httpx.ASGITransport(app), base_url="http://test") as client:
-            with patch.object(opencode, "process", SimpleNamespace(returncode=None)), patch.object(opencode, "client", object()):
-                response = await client.post("/tasks/run", json={"directory": "../app", "requirement": "test"})
-                self.assertEqual(response.status_code, 400)
-                for invalid in [{"mode": "repair"}, {"verification_profile": "sql-demo"},
-                                {"max_rounds": 0}, {"max_rounds": 11},
-                                {"timeout_seconds": 0}, {"timeout_seconds": 86401}]:
-                    response = await client.post("/tasks/run", json={"directory": "demo", "requirement": "test", **invalid})
-                    self.assertEqual(response.status_code, 422)
-                with patch("app.main.workspace", return_value=Path("/tmp/task")), patch("app.main.snapshot", return_value={"a.py": b"pass"}):
-                    task_id = tasks.reserve(Path("/tmp/task"))
-                    try:
-                        response = await client.post("/tasks/run", json={"directory": "demo", "requirement": "test"})
-                        self.assertEqual(response.status_code, 409)
-                    finally:
-                        await tasks.release(task_id)
+    # 先中断后台任务并释放锁，再拆除临时依赖，防止泄漏至下一个测试。
+    async def asyncTearDown(self):
+        await self.service.close()
+        await self.client.aclose()
+        for value in reversed(self.patches):
+            value.stop()
+        self.temp.cleanup()
 
-    # 默认请求与显式预算都转发到自动流程，响应结束后释放占位。
-    async def test_auto_loop_budget_forwarding(self):
-        calls = []
-        async def run(task_id, path, requirement, max_rounds, timeout_seconds):
-            calls.append((max_rounds, timeout_seconds))
-            yield 'event: task.completed\ndata: {}\n\n'
-        async with httpx.AsyncClient(transport=httpx.ASGITransport(app), base_url="http://test") as client:
-            with patch.object(opencode, "process", SimpleNamespace(returncode=None)), \
-                 patch.object(opencode, "client", object()), \
-                 patch("app.main.workspace", return_value=Path("/tmp/task")), \
-                 patch("app.main.snapshot", return_value={"a.py": b"pass"}), \
-                 patch.object(tasks, "run", run):
-                for limits in [{}, {"max_rounds": 2, "timeout_seconds": 45}]:
-                    response = await client.post("/tasks/run", json={"directory": "demo", "requirement": "test", **limits})
-                    self.assertEqual(response.status_code, 200)
-                    self.assertIn("event: task.completed", response.text)
-                    self.assertEqual(tasks.registry.status()["active_count"], 0)
-        self.assertEqual(calls, [(3, 7200), (2, 45)])
+    # 创建返回 202；不订阅也持续执行，项目锁和容量一直保留到终态。
+    async def test_detached_task_snapshot_and_lock(self):
+        response = await self.client.post('/tasks', json={'directory': 'copy', 'project_key': 'stable'})
+        self.assertEqual(response.status_code, 202, response.text)
+        task_id = response.json()['task_id']
+        await self.runner.started.wait()
+        self.assertEqual((await self.client.get('/tasks/' + task_id)).json()['status'], 'running')
+        duplicate = await self.client.post('/tasks', json={'directory': 'copy2', 'project_key': 'stable'})
+        self.assertEqual(duplicate.status_code, 409)
+        self.assertEqual(self.runner.registry.status()['active_count'], 1)
+        self.runner.finish.set()
+        await self.service.jobs[task_id]
+        await asyncio.sleep(0)
+        self.assertEqual((await self.client.get('/tasks/' + task_id)).json()['status'], 'completed')
+        self.assertEqual(self.runner.registry.status()['active_count'], 0)
+        # 同项目可再次取得锁。
+        with self.store.lock(self.store.progress(task_id)['project_id']):
+            pass
 
-    # 仅目录、null、空串或空白都进入正常任务流程，统一传空串；有需求仍原样保留有效文本。
-    async def test_requirement_is_optional_and_normalized(self):
-        calls = []
-        async def run(task_id, path, requirement, max_rounds, timeout_seconds):
-            calls.append(requirement)
-            yield 'event: task.completed\ndata: {}\n\n'
-        async with httpx.AsyncClient(transport=httpx.ASGITransport(app), base_url="http://test") as client:
-            with patch.object(opencode, "process", SimpleNamespace(returncode=None)), \
-                 patch.object(opencode, "client", object()), \
-                 patch("app.main.workspace", return_value=Path("/tmp/task")), \
-                 patch("app.main.snapshot", return_value={"a.py": b"pass"}), \
-                 patch.object(tasks, "run", run):
-                for extra in ({}, {"requirement": None}, {"requirement": ""}, {"requirement": " \n\t "},
-                              {"requirement": "  保留接口行为  "}):
-                    response = await client.post("/tasks/run", json={"directory": "demo", **extra})
-                    self.assertEqual(response.status_code, 200, response.text)
-                    self.assertEqual(tasks.registry.status()["active_count"], 0)
-                for invalid in (False, 123, [], "x" * 20001):
-                    response = await client.post("/tasks/run", json={"directory": "demo", "requirement": invalid})
-                    self.assertEqual(response.status_code, 422)
-        self.assertEqual(calls, ["", "", "", "", "保留接口行为"])
-        schema = app.openapi()["components"]["schemas"]["TaskRequest"]
-        self.assertNotIn("requirement", schema.get("required", []))
+    # 工作流保存报告后，真实完成回调的状态兜底不得覆盖 SQLite 中的路径。
+    async def test_completion_callback_preserves_persisted_report(self):
+        response = await self.client.post('/tasks', json={'directory': 'copy'})
+        self.assertEqual(response.status_code, 202, response.text)
+        task_id = response.json()['task_id']
+        await self.runner.started.wait()
+        project_id = self.store.progress(task_id)['project_id']
+        report_path = str(Path(self.temp.name) / 'report.json')
+        Path(report_path).write_text('{}')
+        self.store.task(task_id, project_id, 'completed', report_path)
+        job = self.service.jobs[task_id]
+        self.runner.finish.set()
+        await job
+        await asyncio.sleep(0)
+        with self.store.connect() as db:
+            row = db.execute('SELECT state, report FROM tasks WHERE task_id=?', (task_id,)).fetchone()
+            self.assertEqual(tuple(row), ('completed', report_path))
+        self.assertNotIn(task_id, self.service.jobs)
+        self.assertEqual(self.runner.registry.status()['active_count'], 0)
+        with self.store.lock(project_id):
+            pass
 
-    # 多个请求真实重叠：容量拒绝与项目冲突不同，结束一项不能释放其他项目。
-    async def test_concurrent_admission_status_and_cancellation(self):
-        import asyncio
-        from app.tasks import TaskRunner
-        runner = TaskRunner(None, sandbox_factory=None, max_concurrent=3)
-        entered = {name: asyncio.Event() for name in ["a", "b", "c"]}
-        gates = {name: asyncio.Event() for name in entered}
-        async def run(task_id, path, *args):
-            try:
-                entered[path.name].set()
-                await gates[path.name].wait()
-                yield 'event: task.completed\ndata: {}\n\n'
-            finally:
-                await runner.release(task_id)
-        requests = []
-        async with httpx.AsyncClient(transport=httpx.ASGITransport(app), base_url="http://test") as client:
-            with patch("app.main.tasks", runner), patch.object(runner, "run", run), \
-                    patch.object(opencode, "process", SimpleNamespace(returncode=None)), \
-                    patch.object(opencode, "client", object()), \
-                    patch("app.main.workspace", side_effect=lambda name: Path("/tmp/concurrent") / name), \
-                    patch("app.main.snapshot", return_value={"a.py": b"pass"}):
-                try:
-                    for name in entered:
-                        requests.append(asyncio.create_task(client.post("/tasks/run", json={"directory": name})))
-                    async with asyncio.timeout(5):
-                        await asyncio.gather(*(event.wait() for event in entered.values()))
-                    status = (await client.get("/tasks")).json()
-                    self.assertEqual(status["active_count"], 3)
-                    self.assertEqual(status["available_slots"], 0)
-                    conflict = await client.post("/opencode/run", json={"directory": "a/sub", "prompt": "test"})
-                    self.assertEqual(conflict.status_code, 409)
-                    self.assertEqual(conflict.json()["detail"]["code"], "project_busy")
-                    full = await client.post("/tasks/run", json={"directory": "d"})
-                    self.assertEqual(full.status_code, 429)
-                    self.assertEqual(full.headers["Retry-After"], "5")
-                    self.assertEqual(full.json()["detail"]["code"], "capacity_full")
-                    requests[0].cancel()
-                    await asyncio.gather(requests[0], return_exceptions=True)
-                    self.assertEqual(runner.registry.status()["active_count"], 2)
-                    gates["b"].set()
-                    self.assertEqual((await requests[1]).status_code, 200)
-                    self.assertEqual(runner.registry.status()["active_count"], 1)
-                    self.assertEqual(runner.registry.status()["tasks"][0]["directory"], "/tmp/concurrent/c")
-                finally:
-                    for gate in gates.values():
-                        gate.set()
-                    await asyncio.gather(*requests, return_exceptions=True)
-        self.assertEqual(runner.registry.status()["active_count"], 0)
+    # 关闭一个订阅生成器不改变后台任务；已读取序号后的事件可在完成后重放。
+    async def test_subscriber_disconnect_and_replay(self):
+        created = (await self.client.post('/tasks', json={'directory': 'copy'})).json()
+        task_id = created['task_id']
+        await self.runner.started.wait()
+        response = await main.task_events(task_id, after=0, last_event_id=None)
+        iterator = response.body_iterator
+        first = await anext(iterator)
+        self.assertTrue(first.startswith('id: 1\n'))
+        await iterator.aclose()
+        self.assertFalse(self.service.jobs[task_id].done())
+        version = self.store.progress(task_id)['version']
+        self.runner.finish.set()
+        await self.service.jobs[task_id]
+        replay = await self.client.get(created['events_url'], headers={'Last-Event-ID': str(version)})
+        self.assertEqual(replay.status_code, 200)
+        self.assertIn('event: task_completed', replay.text)
+        self.assertNotIn('event: task_status', replay.text)
+        ids = [int(line[4:]) for line in replay.text.splitlines() if line.startswith('id: ')]
+        self.assertEqual(ids, [version + 1])
+        for header in ('-1', 'invalid', '999999'):
+            self.assertEqual((await self.client.get(created['events_url'], headers={'Last-Event-ID': header})).status_code, 400)
+
+    # 显式取消可重复调用；任务尚未执行时也必须释放容量与项目锁。
+    async def test_cancel_and_shutdown(self):
+        created = (await self.client.post('/tasks', json={'directory': 'copy'})).json()
+        task_id = created['task_id']
+        job = self.service.jobs[task_id]
+        for _ in range(2):
+            self.assertEqual((await self.client.post(f'/tasks/{task_id}/cancel')).status_code, 202)
+        await asyncio.gather(job, return_exceptions=True)
+        await asyncio.sleep(0)
+        self.assertEqual(self.store.progress(task_id)['status'], 'cancelled')
+        self.assertEqual(self.runner.registry.status()['active_count'], 0)
+        created = (await self.client.post('/tasks', json={'directory': 'copy'})).json()
+        await self.runner.started.wait()
+        await self.service.close()
+        self.assertEqual(self.store.progress(created['task_id'])['status'], 'interrupted')
+
+    # 参数校验、旧接口删除与不存在的资源不能触发任务。
+    async def test_validation_and_removed_endpoint(self):
+        for payload in ({}, {'directory': 'x', 'repository_url': 'https://github.com/x/y'},
+                        {'repository_url': 'file:///tmp/repo'}, {'repository_url': 'https://token@github.com/x/y'},
+                        {'directory': 'x', 'delivery': 'main'},
+                        {'repository_url': 'git@github.com:owner/repo.git', 'delivery': 'force'}):
+            self.assertEqual((await self.client.post('/tasks', json=payload)).status_code, 422)
+        self.assertIn((await self.client.post('/tasks/run', json={'directory': 'x'})).status_code, (404, 405))
+        for suffix in ('', '/events', '/report.json'):
+            self.assertEqual((await self.client.get('/tasks/missing' + suffix)).status_code, 404)
+        self.assertEqual((await self.client.post('/tasks/missing/cancel')).status_code, 404)
+
+    # SSH 请求参数进入新接口，交付模式保持原含义。
+    async def test_remote_modes(self):
+        for mode in ('branch', 'main', 'patch'):
+            response = await self.client.post('/tasks', json={
+                'repository_url': f'git@github.com:owner/{mode}.git', 'base_branch': 'master', 'delivery': mode})
+            self.assertEqual(response.status_code, 202, response.text)
+
+    # 准入后存储失败也必须释放锁和容量，不能留下永远 busy 的项目。
+    async def test_admission_storage_failure_releases_resources(self):
+        with patch.object(self.store, 'interrupt_stale_tasks', side_effect=OSError('storage unavailable')):
+            response = await self.client.post('/tasks', json={'directory': 'copy'})
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(self.runner.registry.status()['active_count'], 0)
+        self.assertEqual(self.service.jobs, {})
+
+    # 真实 TCP/Uvicorn 验证浏览器关闭 SSE 后后台任务继续；不使用模型或 Docker。
+    async def test_real_http_disconnect_does_not_cancel_task(self):
+        sock = socket.socket()
+        sock.bind(('127.0.0.1', 0))
+        port = sock.getsockname()[1]
+        server = uvicorn.Server(uvicorn.Config(main.app, host='127.0.0.1', port=port, lifespan='off',
+                                               ws='none', access_log=False, log_level='critical'))
+        server_job = asyncio.create_task(server.serve(sockets=[sock]))
+        try:
+            async with asyncio.timeout(5):
+                while not server.started:
+                    await asyncio.sleep(0.01)
+            async with httpx.AsyncClient(base_url=f'http://127.0.0.1:{port}', trust_env=False) as client:
+                created = (await client.post('/tasks', json={'directory': 'copy'})).json()
+                task_id = created['task_id']
+                await self.runner.started.wait()
+                async with client.stream('GET', created['events_url']) as response:
+                    async for line in response.aiter_lines():
+                        if line.startswith('data: '):
+                            break
+                await asyncio.sleep(0.05)
+                self.assertFalse(self.service.jobs[task_id].done())
+                self.assertEqual((await client.get(created['status_url'])).json()['status'], 'running')
+                self.runner.finish.set()
+                await self.service.jobs[task_id]
+                self.assertEqual((await client.get(created['status_url'])).json()['status'], 'completed')
+        finally:
+            server.should_exit = True
+            await asyncio.wait_for(server_job, 5)
+            sock.close()
+
+    # 只提供已保存产物，缺少摘要直接返回 404，不从旧报告派生兼容视图。
+    async def test_saved_summary_artifacts_only(self):
+        with tempfile.TemporaryDirectory() as directory:
+            artifacts = Path(directory)
+            task_id = 'a' * 32
+            folder = artifacts / task_id
+            folder.mkdir()
+            (folder / 'report.json').write_text('{"state":"failed"}')
+            with patch.object(main, 'ARTIFACTS', artifacts):
+                self.assertEqual((await self.client.get(f'/tasks/{task_id}/summary.json')).status_code, 404)
+                (folder / 'summary.md').write_text('# 已保存的简洁报告\n')
+                self.assertEqual((await self.client.get(f'/tasks/{task_id}/summary.md')).text, '# 已保存的简洁报告\n')
+                self.assertEqual((await self.client.get(f'/tasks/{task_id}/raw-opencode.jsonl')).status_code, 404)
+                self.assertEqual((await self.client.get(f'/tasks/{task_id}/verification.json')).status_code, 404)
+
+    # 回答只能提交到活跃任务的待答问题；重复提交、越界选项、终态和空白均拒绝。
+    async def test_interaction_reply_api(self):
+        created = (await self.client.post('/tasks', json={'directory': 'copy', 'interactive': True})).json()
+        task_id = created['task_id']
+        await self.runner.started.wait()
+        self.store.publish(task_id, 'interaction_requested', {'interaction_id': 'que_1', 'questions': [{
+            'question': '选择规则', 'options': [{'label': '第一个'}], 'allow_custom': True}]})
+        url = f'/tasks/{task_id}/interactions/que_1/reply'
+        self.assertEqual((await self.client.post(url, json={'answers': [{'custom_text': ' '}]})).status_code, 422)
+        self.assertEqual((await self.client.post(url, json={'answers': [{'option_id': 99}]})).status_code, 409)
+        response = await self.client.post(url, json={'answers': [{'custom_text': '最后一个'}]})
+        self.assertEqual(response.status_code, 202, response.text)
+        self.assertEqual(response.json()['data']['answers'], [['最后一个']])
+        self.assertEqual((await self.client.post(url, json={'answers': [{'option_id': 0}]})).status_code, 409)
+        self.runner.finish.set()
+        await self.service.jobs[task_id]
+        self.assertEqual((await self.client.post(url, json={'answers': [{'option_id': 0}]})).status_code, 409)

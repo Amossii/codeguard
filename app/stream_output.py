@@ -1,159 +1,162 @@
-"""把 API 的原始 SSE 流转换为终端中可读的进度与代码输出。"""
+"""只展示 CodeGuard 的结构化进度；不解释或打印 OpenCode 原始正文。"""
 
-import difflib
+import argparse
 import json
 import sys
 
+import httpx
+
 
 class Output:
-    # 输入：无；状态用于识别 AI 消息、去重文字快照和重复工具状态。
-    def __init__(self):
-        self.roles = {}
-        self.texts = {}
-        self.part_types = {}
-        self.tools = set()
-        self.status = None
+    # 输入无；保存已显示的当前操作及终态，终端退出码区分检测结果与交付失败。
+    def __init__(self, answer_question=None):
+        self.answer_question = answer_question
+        self.last_operation = None
         self.failed = False
         self.done = False
 
-    # 输入：SSE 事件名和数据；输出：即时打印中文进度、文字增量或工具修改内容。
-    def show(self, kind, data):
-        props = data.get("properties", {})
-        if kind.startswith("task.") or kind in ("phase.started", "finding.created", "validation.result", "checks.completed", "tests.result"):
-            payload = data.get("data", {})
-            if kind == "finding.created":
-                labels = {"confirmed": "已确认", "unverified": "待验证", "fixed": "已修复并验证",
-                          "unresolved": "待修复或复检"}
-                print(f"\n[{labels.get(payload['status'], payload['status'])}] "
-                      f"{payload['file']}:{payload['line']} {payload['title']}", flush=True)
-            elif kind == "tests.result":
-                print(f"\n{payload['message']}：{'通过' if payload['result']['passed'] else '未通过'}", flush=True)
-                for name, suite in payload["result"]["suites"].items():
-                    print(f"  {name}：{suite['status']}；用例 {suite['tests']}；退出码 {suite['exit_code']}", flush=True)
-            elif kind == "checks.completed":
-                print(f"\n{payload['message']}", flush=True)
-                for check in payload.get("checks", []):
-                    print(f"  {check['tool']}：{check['status']} {check.get('reason', '')}", flush=True)
-            elif kind == "validation.result":
-                result = payload["result"]
-                passed = sum(case["passed"] for case in result["cases"])
-                print(f"\n{payload['message']}：{passed}/{len(result['cases'])} 项通过", flush=True)
-                for case in result["cases"]:
-                    if not case["passed"]:
-                        print(f"  未通过：{case['name']}，实际结果：{case.get('actual', case.get('error'))}", flush=True)
+    # 输入平台事件和完整数据；输出简短中文阶段、操作、变更与最终结果，忽略未知原始事件。
+    def show(self, kind, event):
+        data = event.get('data', {})
+        if kind == 'task_status':
+            print(data.get('message', data['status']), flush=True)
+        elif kind == 'interaction_requested':
+            print('等待用户回答：' + data['interaction_id'], flush=True)
+            for question in data['questions']:
+                print(question['question'], flush=True)
+                for index, option in enumerate(question['options'], 1):
+                    print(f"  {index}. {option['label']} — {option.get('description', '')}", flush=True)
+                if question['allow_custom']:
+                    print('  自定义：输入 c，再输入完整文本', flush=True)
+            if self.answer_question:
+                self.answer_question(data)
             else:
-                print(f"\n{payload.get('message', kind)}", flush=True)
-                if payload.get("report_directory"):
-                    print(f"证据目录：{payload['report_directory']}", flush=True)
-                if kind == "task.completed":
-                    labels = {"confirmed": "已确认，尚未修复", "unverified": "待验证",
-                              "fixed": "已修复并验证", "unresolved": "待修复或复检"}
-                    for item in payload.get("findings", []):
-                        print(f"  {item['file']}:{item['line']} → {labels.get(item['status'], item['status'])}", flush=True)
-                    print(f"报告：{payload['report']}", flush=True)
-                    self.done = True
-                elif kind in ("task.failed", "task.stopped"):
-                    for gap in payload.get("coverage_gaps", []):
-                        print(f"  未覆盖 {gap['tool']}：{gap['reason']}", flush=True)
-                    if not payload.get("detection_current", True):
-                        print("当前修改尚未完成复检，请查看逐轮证据。", flush=True)
-                    print(f"报告：{payload['report']}", flush=True)
-                    self.failed = True
-        elif kind == "session":
-            print(f"工作目录：{data['directory']}\n任务已提交，等待 OpenCode…", flush=True)
-        elif kind == "message.updated":
-            info = props.get("info", {})
-            self.roles[info.get("id")] = info.get("role")
-        elif kind == "session.status":
-            status = props.get("status", {})
-            if status != self.status:
-                if status.get("type") == "busy" and self.status is None:
-                    print("OpenCode 正在处理需求…", flush=True)
-                elif status.get("type") == "retry":
-                    print(f"\n正在重试：{status.get('message', '')}", flush=True)
-                self.status = status
-        elif kind == "message.part.delta" and props.get("field") == "text":
-            key = props["partID"]
-            delta = props.get("delta", "")
-            if self.roles.get(props.get("messageID")) == "assistant" and self.part_types.get(key) == "text":
-                self.texts[key] = self.texts.get(key, "") + delta
-                print(delta, end="", flush=True)
-        elif kind == "message.part.updated":
-            part = props.get("part", {})
-            self.part_types[part.get("id")] = part.get("type")
-            if part.get("type") == "text" and self.roles.get(part.get("messageID")) == "assistant":
-                key = part["id"]
-                text = part.get("text", "")
-                previous = self.texts.get(key, "")
-                # 快照可能与之前的增量重复，只输出新增后缀。
-                if text.startswith(previous):
-                    print(text[len(previous):], end="", flush=True)
-                self.texts[key] = text
-            elif part.get("type") == "tool":
-                self.tool(part)
-        elif kind in ("error", "session.error"):
-            error = data.get("message") or props.get("error", {})
-            print(f"\n执行出错：{json.dumps(error, ensure_ascii=False)}", flush=True)
-            self.failed = True
-        elif kind == "done":
-            print("\n\n本轮执行结束。生成的文件保存在上方工作目录。", flush=True)
+                print('请通过任务回答 API 提交答案。', flush=True)
+        elif kind == 'interaction_resolved':
+            print('答案已回传，继续执行。', flush=True)
+        elif kind == 'phase_changed':
+            labels = {'running': '进行中', 'completed': '完成', 'failed': '失败', 'skipped': '未执行'}
+            suffix = f" · 第 {data['round']} 轮" if data.get('round') else ''
+            print(f"[{labels.get(data['status'], data['status'])}] {data['label']}{suffix}", flush=True)
+        elif kind == 'tool_started':
+            display = data.get('display', '正在执行操作')
+            if display != self.last_operation:
+                print('  ' + display, flush=True)
+                self.last_operation = display
+        elif kind == 'tool_finished':
+            if data.get('status') == 'error':
+                print('  本次操作失败，OpenCode 将根据上下文继续处理', flush=True)
+            self.last_operation = None
+        elif kind == 'file_changed':
+            label = {'added': '新增', 'modified': '修改', 'deleted': '删除', 'restored': '已恢复原样'}[data['change']]
+            print(f"  文件{label}：{data['file']}", flush=True)
+        elif kind == 'finding_updated':
+            findings = data['findings']
+            print(f"  缺陷记录：{len(findings)} 项，详情见任务快照和报告", flush=True)
+        elif kind == 'validation_result':
+            print(f"  环境：{data['environment']}；静态检查：{data['static']}；测试：{data['tests']}", flush=True)
+        elif kind == 'delivery_updated':
+            print(f"  Git 交付：{data['status']}；分支：{data.get('pushed_branch', data.get('branch', ''))}", flush=True)
+        elif kind == 'task_completed':
             self.done = True
-
-    # 输入：工具事件；输出：工具中文名称、路径、修改内容与执行结果，每个状态只显示一次。
-    def tool(self, part):
-        state = part.get("state", {})
-        status = state.get("status")
-        key = (part["id"], status)
-        if status not in ("running", "completed", "error") or key in self.tools:
-            return
-        self.tools.add(key)
-        name = part.get("tool", "")
-        names = {"write": "写入文件", "edit": "修改文件", "read": "读取文件",
-                 "apply_patch": "应用代码补丁", "glob": "查找文件", "grep": "搜索代码",
-                 "todowrite": "更新任务清单", "bash": "运行测试命令"}
-        inputs = state.get("input", {})
-        path = inputs.get("filePath") or inputs.get("path") or ""
-        if status == "running":
-            print(f"\n\n正在{names.get(name, name)}：{path}", flush=True)
-            if name == "bash":
-                print(inputs.get("command", ""), flush=True)
-            elif name == "write":
-                print(inputs.get("content", ""), flush=True)
-            elif name == "edit":
-                diff = difflib.unified_diff(
-                    inputs.get("oldString", "").splitlines(),
-                    inputs.get("newString", "").splitlines(),
-                    fromfile="修改前", tofile="修改后", lineterm="",
-                )
-                print("\n".join(diff), flush=True)
-            elif name == "apply_patch":
-                print(inputs.get("patchText", ""), flush=True)
-        elif status == "completed":
-            print(f"\n{names.get(name, name)}已完成。", flush=True)
-        else:
-            print(f"\n工具执行失败：{state.get('error', '')}", flush=True)
+            attention = data.get('attention') or {}
+            self.failed = data['status'] != 'completed' or attention.get('required', False)
+            print(f"任务结束：{data['status']}（{data.get('reason', '')}）", flush=True)
+            if attention.get('required'):
+                print('需要处理：' + attention.get('message', attention.get('reason', '请检查报告')), flush=True)
+            summary_url = data.get('summary_markdown_url') or data.get('summary_url')
+            if summary_url:
+                print('简洁报告：' + summary_url, flush=True)
+            if data.get('report_url'):
+                print(('完整报告：' if summary_url else '报告：') + data['report_url'], flush=True)
+            if not data.get('detection_current', True):
+                print('当前候选尚未完成复检。', flush=True)
 
 
-# 输入：标准输入中的 SSE 行；输出：可读终端内容；错误或未收到结束事件时返回非零状态。
-def main():
-    output = Output()
-    kind, lines = "", []
-    for line in sys.stdin:
-        line = line.rstrip("\r\n")
-        if line.startswith("event:"):
+# 输入公开问题；从控制终端读取答案，SSE 的 stdin 保留给事件流；无终端时仍可从 API 回答。
+def terminal_answer(base_url, task_id, interaction):
+    try:
+        terminal = open('/dev/tty')  # noqa: SIM115 — 下方 with 负责关闭；这里只捕获打开失败。
+    except OSError:
+        print('当前没有交互终端，请通过回答 API 提交答案。', flush=True)
+        return
+    answers = []
+    with terminal:
+        for question in interaction['questions']:
+            while True:
+                sys.stderr.write(question['question'] + '\n请选择编号' + ('，或 c 自定义' if question['allow_custom'] else '') + '：')
+                sys.stderr.flush()
+                line = terminal.readline()
+                if not line:
+                    return
+                choice = line.strip()
+                if choice.lower() == 'c' and question['allow_custom']:
+                    sys.stderr.write('输入自定义答案（单行）：')
+                    sys.stderr.flush()
+                    text = terminal.readline().strip()
+                    if 0 < len(text) <= 20000:
+                        answers.append({'custom_text': text})
+                        break
+                elif choice.isdigit() and 1 <= int(choice) <= len(question['options']):
+                    answers.append({'option_id': int(choice) - 1})
+                    break
+                sys.stderr.write('输入无效，请重新输入。\n')
+    try:
+        with httpx.Client(base_url=base_url, trust_env=False, timeout=30) as client:
+            response = client.post(f"/tasks/{task_id}/interactions/{interaction['interaction_id']}/reply",
+                                   json={'answers': answers})
+            response.raise_for_status()
+    except httpx.HTTPError as exc:
+        print(f'答案提交失败，请查询任务后通过 API 重试：{exc}', file=sys.stderr)
+
+
+# 输入 SSE 行迭代器；解析完整帧并交给展示器，支持 stdin 和 HTTP 重连共用。
+def consume(lines, output):
+    kind, data_lines = '', []
+    for line in lines:
+        line = line.rstrip('\r\n')
+        if line.startswith('event:'):
             kind = line[6:].strip()
-        elif line.startswith("data:"):
-            lines.append(line[5:].lstrip())
-        elif not line and lines:
-            output.show(kind, json.loads("\n".join(lines)))
-            kind, lines = "", []
-        elif line and not line.startswith(":"):
-            # HTTP 校验错误可能直接返回 JSON，而不是 SSE。
-            print(f"服务返回：{line}", flush=True)
-    if not output.done and not output.failed:
-        print("\n连接已结束，但未收到任务结束事件。请检查服务状态。", file=sys.stderr)
+        elif line.startswith('data:'):
+            data_lines.append(line[5:].lstrip())
+        elif not line and data_lines:
+            output.show(kind, json.loads('\n'.join(data_lines)))
+            kind, data_lines = '', []
+        elif line and not line.startswith((':', 'id:', 'retry:')):
+            print('服务返回：' + line, flush=True)
+
+
+# 输入 CLI 参数与 stdin SSE；可选 HTTP 重连先恢复待答问题，再从快照版本订阅。
+def main(argv=()):
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--interactive', action='store_true')
+    parser.add_argument('--base-url', default='http://127.0.0.1:8001')
+    parser.add_argument('--task-id')
+    parser.add_argument('--follow', action='store_true', help='恢复快照并继续订阅已有任务')
+    args = parser.parse_args(argv)
+    if (args.interactive or args.follow) and not args.task_id:
+        parser.error('--interactive / --follow 需要 --task-id')
+    output = Output((lambda data: terminal_answer(args.base_url, args.task_id, data)) if args.interactive else None)
+    if args.follow:
+        with httpx.Client(base_url=args.base_url, trust_env=False, timeout=httpx.Timeout(30, read=None)) as client:
+            response = client.get('/tasks/' + args.task_id)
+            response.raise_for_status()
+            current = response.json()
+            for item in current.get('interactions', {}).values():
+                if item['status'] == 'pending':
+                    output.show('interaction_requested', {'data': item})
+            if current.get('result'):
+                output.show('task_completed', {'data': current['result']})
+            else:
+                with client.stream('GET', f'/tasks/{args.task_id}/events', params={'after': current['version']}) as events:
+                    events.raise_for_status()
+                    consume(events.iter_lines(), output)
+    else:
+        consume(sys.stdin, output)
+    if not output.done:
+        print('订阅已断开；后台任务不会因此取消。可通过 task_id 查询或重新订阅。', file=sys.stderr)
     return 0 if output.done and not output.failed else 1
 
 
-if __name__ == "__main__":
-    raise SystemExit(main())
+if __name__ == '__main__':
+    raise SystemExit(main(sys.argv[1:]))

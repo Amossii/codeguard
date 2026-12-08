@@ -1,13 +1,13 @@
 """任务准入的容量、路径冲突和并行竞争测试，不调用模型。"""
 
-from concurrent.futures import ThreadPoolExecutor
 import os
-from pathlib import Path
 import tempfile
 import unittest
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 from unittest.mock import patch
 
-from app.scheduling import AdmissionError, TaskRegistry
+from app.workflow.scheduling import AdmissionError, TaskRegistry
 
 
 class SchedulingTests(unittest.TestCase):
