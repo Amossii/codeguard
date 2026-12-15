@@ -1,0 +1,17 @@
+{
+  "task_id": "CPP/23",
+  "prompt": "/*\nReturn length of given string\n>>> strlen(\"\")\n0\n>>> strlen(\"abc\")\n3\n*/\n#include<stdio.h>\n#include<string>\nusing namespace std;\nint strlen(string str){\n",
+  "declaration": "#include<stdio.h>\n#include<math.h>\n#include<string>\nusing namespace std;\n#include<algorithm>\n#include<stdlib.h>\nint strlen(string str){\n",
+  "canonical_solution": "    return str.length();\n}\n",
+  "buggy_solution": "    return str.length() - 1;\n}\n",
+  "bug_type": "value misuse",
+  "failure_symptoms": "incorrect output",
+  "entry_point": "strlen",
+  "import": "",
+  "test_setup": "",
+  "test": "#undef NDEBUG\n#include<assert.h>\nint main(){\n    assert (strlen(\"\") == 0);\n    assert (strlen(\"x\") == 1);\n     assert (strlen(\"asdasnakj\") == 9);\n}\n",
+  "example_test": "#undef NDEBUG\n#include<assert.h>\nint main(){\n    assert (strlen(\"\") == 0);\n    assert (strlen(\"abc\") == 3);\n}\n",
+  "signature": "int strlen(string str)",
+  "docstring": "Return length of given string\n>>> strlen(\"\")\n0\n>>> strlen(\"abc\")\n3",
+  "instruction": "Write a C++ function `int strlen(string str)` to solve the following problem:\nReturn length of given string\n>>> strlen(\"\")\n0\n>>> strlen(\"abc\")\n3"
+}

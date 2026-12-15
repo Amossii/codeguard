@@ -1,0 +1,4 @@
+Write a C++ function `float triangle_area(float a,float h)` to solve the following problem:
+Given length of a side and high return area for a triangle.
+>>> triangle_area(5, 3)
+7.5

@@ -1,0 +1,2 @@
+Write a C++ function `string decode_shift(string s)` to solve the following problem:
+takes as input string encoded with encode_shift function. Returns decoded string.

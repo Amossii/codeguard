@@ -1,0 +1,2 @@
+Write a C++ function `string decode_cyclic(string s)` to solve the following problem:
+takes as input string encoded with encode_cyclic function. Returns decoded string.

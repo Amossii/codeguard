@@ -1,0 +1,11 @@
+Write a C++ function `bool correct_bracketing(string brackets)` to solve the following problem:
+brackets is a string of '(' and ')'.
+return true if every opening bracket has a corresponding closing bracket.
+>>> correct_bracketing("(")
+false
+>>> correct_bracketing("()")
+true
+>>> correct_bracketing("(()())")
+true
+>>> correct_bracketing(")(()")
+false

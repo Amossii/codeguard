@@ -1,0 +1,4 @@
+Write a C++ function `vector<string> all_prefixes(string str)` to solve the following problem:
+Return vector of all prefixes from shortest to longest of the input string
+>>> all_prefixes("abc")
+{"a", "ab", "abc"}

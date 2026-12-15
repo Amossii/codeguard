@@ -1,0 +1,6 @@
+Write a C++ function `int strlen(string str)` to solve the following problem:
+Return length of given string
+>>> strlen("")
+0
+>>> strlen("abc")
+3

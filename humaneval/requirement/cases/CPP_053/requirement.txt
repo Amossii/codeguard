@@ -1,0 +1,6 @@
+Write a C++ function `int add(int x,int y)` to solve the following problem:
+Add two numbers x and y
+>>> add(2, 3)
+5
+>>> add(5, 7)
+12

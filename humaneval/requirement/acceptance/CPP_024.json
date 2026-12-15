@@ -1,0 +1,17 @@
+{
+  "task_id": "CPP/24",
+  "prompt": "/*\nFor a given number n, find the largest number that divides n evenly, smaller than n\n>>> largest_divisor(15)\n5\n*/\n#include<stdio.h>\nusing namespace std;\nint largest_divisor(int n){\n",
+  "declaration": "#include<stdio.h>\n#include<math.h>\nusing namespace std;\n#include<algorithm>\n#include<stdlib.h>\nint largest_divisor(int n){\n",
+  "canonical_solution": "    for (int i=2;i*i<=n;i++)\n        if (n%i==0) return  n/i;\n    return 1;\n\n}\n",
+  "buggy_solution": "    for (int i=2;i*i<=n;i++)\n        if (n-i==0) return  n/i;\n    return 1;\n\n}\n",
+  "bug_type": "operator misuse",
+  "failure_symptoms": "incorrect output",
+  "entry_point": "largest_divisor",
+  "import": "",
+  "test_setup": "",
+  "test": "#undef NDEBUG\n#include<assert.h>\nint main(){\n    assert (largest_divisor(3) == 1);\n    assert (largest_divisor(7) == 1);\n    assert (largest_divisor(10) == 5);\n    assert (largest_divisor(100) == 50);\n    assert (largest_divisor(49) == 7);\n}\n",
+  "example_test": "#undef NDEBUG\n#include<assert.h>\nint main(){\n    assert (largest_divisor(15) == 5);\n}\n",
+  "signature": "int largest_divisor(int n)",
+  "docstring": "For a given number n, find the largest number that divides n evenly, smaller than n\n>>> largest_divisor(15)\n5",
+  "instruction": "Write a C++ function `int largest_divisor(int n)` to solve the following problem:\nFor a given number n, find the largest number that divides n evenly, smaller than n\n>>> largest_divisor(15)\n5"
+}

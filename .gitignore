@@ -29,12 +29,9 @@ artifacts/
 .codeguard/
 node_modules/
 verification/
-humaneval/
-docs/
 sample/
 
 # 个人仓库测试入口及依赖本地实验目录的测试
-/hello.sh
 /tests/test_project_matrix.py
 /tests/test_humaneval_quota_watchdog.py
 

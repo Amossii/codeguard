@@ -1,0 +1,4 @@
+Write a C++ function `string flip_case(string str)` to solve the following problem:
+For a given string, flip lowercase characters to uppercase and uppercase to lowercase.
+>>> flip_case("Hello")
+"hELLO"

@@ -1,0 +1,994 @@
+{
+  "source_file": "test-00000-of-00001.parquet",
+  "source_sha256": "fd2eed15063bf883952fb3b0a23a372eeaa9b9e58932a496667a0c2595145779",
+  "sample_count": 164,
+  "candidate_construction": "declaration + buggy_solution",
+  "reference_construction": "declaration + canonical_solution",
+  "requirement_field": "instruction",
+  "samples": [
+    {
+      "task_id": "CPP/0",
+      "requirement": "cases/CPP_000/requirement.txt",
+      "code": "cases/CPP_000/code/solution.cpp",
+      "acceptance": "acceptance/CPP_000.json"
+    },
+    {
+      "task_id": "CPP/1",
+      "requirement": "cases/CPP_001/requirement.txt",
+      "code": "cases/CPP_001/code/solution.cpp",
+      "acceptance": "acceptance/CPP_001.json"
+    },
+    {
+      "task_id": "CPP/2",
+      "requirement": "cases/CPP_002/requirement.txt",
+      "code": "cases/CPP_002/code/solution.cpp",
+      "acceptance": "acceptance/CPP_002.json"
+    },
+    {
+      "task_id": "CPP/3",
+      "requirement": "cases/CPP_003/requirement.txt",
+      "code": "cases/CPP_003/code/solution.cpp",
+      "acceptance": "acceptance/CPP_003.json"
+    },
+    {
+      "task_id": "CPP/4",
+      "requirement": "cases/CPP_004/requirement.txt",
+      "code": "cases/CPP_004/code/solution.cpp",
+      "acceptance": "acceptance/CPP_004.json"
+    },
+    {
+      "task_id": "CPP/5",
+      "requirement": "cases/CPP_005/requirement.txt",
+      "code": "cases/CPP_005/code/solution.cpp",
+      "acceptance": "acceptance/CPP_005.json"
+    },
+    {
+      "task_id": "CPP/6",
+      "requirement": "cases/CPP_006/requirement.txt",
+      "code": "cases/CPP_006/code/solution.cpp",
+      "acceptance": "acceptance/CPP_006.json"
+    },
+    {
+      "task_id": "CPP/7",
+      "requirement": "cases/CPP_007/requirement.txt",
+      "code": "cases/CPP_007/code/solution.cpp",
+      "acceptance": "acceptance/CPP_007.json"
+    },
+    {
+      "task_id": "CPP/8",
+      "requirement": "cases/CPP_008/requirement.txt",
+      "code": "cases/CPP_008/code/solution.cpp",
+      "acceptance": "acceptance/CPP_008.json"
+    },
+    {
+      "task_id": "CPP/9",
+      "requirement": "cases/CPP_009/requirement.txt",
+      "code": "cases/CPP_009/code/solution.cpp",
+      "acceptance": "acceptance/CPP_009.json"
+    },
+    {
+      "task_id": "CPP/10",
+      "requirement": "cases/CPP_010/requirement.txt",
+      "code": "cases/CPP_010/code/solution.cpp",
+      "acceptance": "acceptance/CPP_010.json"
+    },
+    {
+      "task_id": "CPP/11",
+      "requirement": "cases/CPP_011/requirement.txt",
+      "code": "cases/CPP_011/code/solution.cpp",
+      "acceptance": "acceptance/CPP_011.json"
+    },
+    {
+      "task_id": "CPP/12",
+      "requirement": "cases/CPP_012/requirement.txt",
+      "code": "cases/CPP_012/code/solution.cpp",
+      "acceptance": "acceptance/CPP_012.json"
+    },
+    {
+      "task_id": "CPP/13",
+      "requirement": "cases/CPP_013/requirement.txt",
+      "code": "cases/CPP_013/code/solution.cpp",
+      "acceptance": "acceptance/CPP_013.json"
+    },
+    {
+      "task_id": "CPP/14",
+      "requirement": "cases/CPP_014/requirement.txt",
+      "code": "cases/CPP_014/code/solution.cpp",
+      "acceptance": "acceptance/CPP_014.json"
+    },
+    {
+      "task_id": "CPP/15",
+      "requirement": "cases/CPP_015/requirement.txt",
+      "code": "cases/CPP_015/code/solution.cpp",
+      "acceptance": "acceptance/CPP_015.json"
+    },
+    {
+      "task_id": "CPP/16",
+      "requirement": "cases/CPP_016/requirement.txt",
+      "code": "cases/CPP_016/code/solution.cpp",
+      "acceptance": "acceptance/CPP_016.json"
+    },
+    {
+      "task_id": "CPP/17",
+      "requirement": "cases/CPP_017/requirement.txt",
+      "code": "cases/CPP_017/code/solution.cpp",
+      "acceptance": "acceptance/CPP_017.json"
+    },
+    {
+      "task_id": "CPP/18",
+      "requirement": "cases/CPP_018/requirement.txt",
+      "code": "cases/CPP_018/code/solution.cpp",
+      "acceptance": "acceptance/CPP_018.json"
+    },
+    {
+      "task_id": "CPP/19",
+      "requirement": "cases/CPP_019/requirement.txt",
+      "code": "cases/CPP_019/code/solution.cpp",
+      "acceptance": "acceptance/CPP_019.json"
+    },
+    {
+      "task_id": "CPP/20",
+      "requirement": "cases/CPP_020/requirement.txt",
+      "code": "cases/CPP_020/code/solution.cpp",
+      "acceptance": "acceptance/CPP_020.json"
+    },
+    {
+      "task_id": "CPP/21",
+      "requirement": "cases/CPP_021/requirement.txt",
+      "code": "cases/CPP_021/code/solution.cpp",
+      "acceptance": "acceptance/CPP_021.json"
+    },
+    {
+      "task_id": "CPP/22",
+      "requirement": "cases/CPP_022/requirement.txt",
+      "code": "cases/CPP_022/code/solution.cpp",
+      "acceptance": "acceptance/CPP_022.json"
+    },
+    {
+      "task_id": "CPP/23",
+      "requirement": "cases/CPP_023/requirement.txt",
+      "code": "cases/CPP_023/code/solution.cpp",
+      "acceptance": "acceptance/CPP_023.json"
+    },
+    {
+      "task_id": "CPP/24",
+      "requirement": "cases/CPP_024/requirement.txt",
+      "code": "cases/CPP_024/code/solution.cpp",
+      "acceptance": "acceptance/CPP_024.json"
+    },
+    {
+      "task_id": "CPP/25",
+      "requirement": "cases/CPP_025/requirement.txt",
+      "code": "cases/CPP_025/code/solution.cpp",
+      "acceptance": "acceptance/CPP_025.json"
+    },
+    {
+      "task_id": "CPP/26",
+      "requirement": "cases/CPP_026/requirement.txt",
+      "code": "cases/CPP_026/code/solution.cpp",
+      "acceptance": "acceptance/CPP_026.json"
+    },
+    {
+      "task_id": "CPP/27",
+      "requirement": "cases/CPP_027/requirement.txt",
+      "code": "cases/CPP_027/code/solution.cpp",
+      "acceptance": "acceptance/CPP_027.json"
+    },
+    {
+      "task_id": "CPP/28",
+      "requirement": "cases/CPP_028/requirement.txt",
+      "code": "cases/CPP_028/code/solution.cpp",
+      "acceptance": "acceptance/CPP_028.json"
+    },
+    {
+      "task_id": "CPP/29",
+      "requirement": "cases/CPP_029/requirement.txt",
+      "code": "cases/CPP_029/code/solution.cpp",
+      "acceptance": "acceptance/CPP_029.json"
+    },
+    {
+      "task_id": "CPP/30",
+      "requirement": "cases/CPP_030/requirement.txt",
+      "code": "cases/CPP_030/code/solution.cpp",
+      "acceptance": "acceptance/CPP_030.json"
+    },
+    {
+      "task_id": "CPP/31",
+      "requirement": "cases/CPP_031/requirement.txt",
+      "code": "cases/CPP_031/code/solution.cpp",
+      "acceptance": "acceptance/CPP_031.json"
+    },
+    {
+      "task_id": "CPP/32",
+      "requirement": "cases/CPP_032/requirement.txt",
+      "code": "cases/CPP_032/code/solution.cpp",
+      "acceptance": "acceptance/CPP_032.json"
+    },
+    {
+      "task_id": "CPP/33",
+      "requirement": "cases/CPP_033/requirement.txt",
+      "code": "cases/CPP_033/code/solution.cpp",
+      "acceptance": "acceptance/CPP_033.json"
+    },
+    {
+      "task_id": "CPP/34",
+      "requirement": "cases/CPP_034/requirement.txt",
+      "code": "cases/CPP_034/code/solution.cpp",
+      "acceptance": "acceptance/CPP_034.json"
+    },
+    {
+      "task_id": "CPP/35",
+      "requirement": "cases/CPP_035/requirement.txt",
+      "code": "cases/CPP_035/code/solution.cpp",
+      "acceptance": "acceptance/CPP_035.json"
+    },
+    {
+      "task_id": "CPP/36",
+      "requirement": "cases/CPP_036/requirement.txt",
+      "code": "cases/CPP_036/code/solution.cpp",
+      "acceptance": "acceptance/CPP_036.json"
+    },
+    {
+      "task_id": "CPP/37",
+      "requirement": "cases/CPP_037/requirement.txt",
+      "code": "cases/CPP_037/code/solution.cpp",
+      "acceptance": "acceptance/CPP_037.json"
+    },
+    {
+      "task_id": "CPP/38",
+      "requirement": "cases/CPP_038/requirement.txt",
+      "code": "cases/CPP_038/code/solution.cpp",
+      "acceptance": "acceptance/CPP_038.json"
+    },
+    {
+      "task_id": "CPP/39",
+      "requirement": "cases/CPP_039/requirement.txt",
+      "code": "cases/CPP_039/code/solution.cpp",
+      "acceptance": "acceptance/CPP_039.json"
+    },
+    {
+      "task_id": "CPP/40",
+      "requirement": "cases/CPP_040/requirement.txt",
+      "code": "cases/CPP_040/code/solution.cpp",
+      "acceptance": "acceptance/CPP_040.json"
+    },
+    {
+      "task_id": "CPP/41",
+      "requirement": "cases/CPP_041/requirement.txt",
+      "code": "cases/CPP_041/code/solution.cpp",
+      "acceptance": "acceptance/CPP_041.json"
+    },
+    {
+      "task_id": "CPP/42",
+      "requirement": "cases/CPP_042/requirement.txt",
+      "code": "cases/CPP_042/code/solution.cpp",
+      "acceptance": "acceptance/CPP_042.json"
+    },
+    {
+      "task_id": "CPP/43",
+      "requirement": "cases/CPP_043/requirement.txt",
+      "code": "cases/CPP_043/code/solution.cpp",
+      "acceptance": "acceptance/CPP_043.json"
+    },
+    {
+      "task_id": "CPP/44",
+      "requirement": "cases/CPP_044/requirement.txt",
+      "code": "cases/CPP_044/code/solution.cpp",
+      "acceptance": "acceptance/CPP_044.json"
+    },
+    {
+      "task_id": "CPP/45",
+      "requirement": "cases/CPP_045/requirement.txt",
+      "code": "cases/CPP_045/code/solution.cpp",
+      "acceptance": "acceptance/CPP_045.json"
+    },
+    {
+      "task_id": "CPP/46",
+      "requirement": "cases/CPP_046/requirement.txt",
+      "code": "cases/CPP_046/code/solution.cpp",
+      "acceptance": "acceptance/CPP_046.json"
+    },
+    {
+      "task_id": "CPP/47",
+      "requirement": "cases/CPP_047/requirement.txt",
+      "code": "cases/CPP_047/code/solution.cpp",
+      "acceptance": "acceptance/CPP_047.json"
+    },
+    {
+      "task_id": "CPP/48",
+      "requirement": "cases/CPP_048/requirement.txt",
+      "code": "cases/CPP_048/code/solution.cpp",
+      "acceptance": "acceptance/CPP_048.json"
+    },
+    {
+      "task_id": "CPP/49",
+      "requirement": "cases/CPP_049/requirement.txt",
+      "code": "cases/CPP_049/code/solution.cpp",
+      "acceptance": "acceptance/CPP_049.json"
+    },
+    {
+      "task_id": "CPP/50",
+      "requirement": "cases/CPP_050/requirement.txt",
+      "code": "cases/CPP_050/code/solution.cpp",
+      "acceptance": "acceptance/CPP_050.json"
+    },
+    {
+      "task_id": "CPP/51",
+      "requirement": "cases/CPP_051/requirement.txt",
+      "code": "cases/CPP_051/code/solution.cpp",
+      "acceptance": "acceptance/CPP_051.json"
+    },
+    {
+      "task_id": "CPP/52",
+      "requirement": "cases/CPP_052/requirement.txt",
+      "code": "cases/CPP_052/code/solution.cpp",
+      "acceptance": "acceptance/CPP_052.json"
+    },
+    {
+      "task_id": "CPP/53",
+      "requirement": "cases/CPP_053/requirement.txt",
+      "code": "cases/CPP_053/code/solution.cpp",
+      "acceptance": "acceptance/CPP_053.json"
+    },
+    {
+      "task_id": "CPP/54",
+      "requirement": "cases/CPP_054/requirement.txt",
+      "code": "cases/CPP_054/code/solution.cpp",
+      "acceptance": "acceptance/CPP_054.json"
+    },
+    {
+      "task_id": "CPP/55",
+      "requirement": "cases/CPP_055/requirement.txt",
+      "code": "cases/CPP_055/code/solution.cpp",
+      "acceptance": "acceptance/CPP_055.json"
+    },
+    {
+      "task_id": "CPP/56",
+      "requirement": "cases/CPP_056/requirement.txt",
+      "code": "cases/CPP_056/code/solution.cpp",
+      "acceptance": "acceptance/CPP_056.json"
+    },
+    {
+      "task_id": "CPP/57",
+      "requirement": "cases/CPP_057/requirement.txt",
+      "code": "cases/CPP_057/code/solution.cpp",
+      "acceptance": "acceptance/CPP_057.json"
+    },
+    {
+      "task_id": "CPP/58",
+      "requirement": "cases/CPP_058/requirement.txt",
+      "code": "cases/CPP_058/code/solution.cpp",
+      "acceptance": "acceptance/CPP_058.json"
+    },
+    {
+      "task_id": "CPP/59",
+      "requirement": "cases/CPP_059/requirement.txt",
+      "code": "cases/CPP_059/code/solution.cpp",
+      "acceptance": "acceptance/CPP_059.json"
+    },
+    {
+      "task_id": "CPP/60",
+      "requirement": "cases/CPP_060/requirement.txt",
+      "code": "cases/CPP_060/code/solution.cpp",
+      "acceptance": "acceptance/CPP_060.json"
+    },
+    {
+      "task_id": "CPP/61",
+      "requirement": "cases/CPP_061/requirement.txt",
+      "code": "cases/CPP_061/code/solution.cpp",
+      "acceptance": "acceptance/CPP_061.json"
+    },
+    {
+      "task_id": "CPP/62",
+      "requirement": "cases/CPP_062/requirement.txt",
+      "code": "cases/CPP_062/code/solution.cpp",
+      "acceptance": "acceptance/CPP_062.json"
+    },
+    {
+      "task_id": "CPP/63",
+      "requirement": "cases/CPP_063/requirement.txt",
+      "code": "cases/CPP_063/code/solution.cpp",
+      "acceptance": "acceptance/CPP_063.json"
+    },
+    {
+      "task_id": "CPP/64",
+      "requirement": "cases/CPP_064/requirement.txt",
+      "code": "cases/CPP_064/code/solution.cpp",
+      "acceptance": "acceptance/CPP_064.json"
+    },
+    {
+      "task_id": "CPP/65",
+      "requirement": "cases/CPP_065/requirement.txt",
+      "code": "cases/CPP_065/code/solution.cpp",
+      "acceptance": "acceptance/CPP_065.json"
+    },
+    {
+      "task_id": "CPP/66",
+      "requirement": "cases/CPP_066/requirement.txt",
+      "code": "cases/CPP_066/code/solution.cpp",
+      "acceptance": "acceptance/CPP_066.json"
+    },
+    {
+      "task_id": "CPP/67",
+      "requirement": "cases/CPP_067/requirement.txt",
+      "code": "cases/CPP_067/code/solution.cpp",
+      "acceptance": "acceptance/CPP_067.json"
+    },
+    {
+      "task_id": "CPP/68",
+      "requirement": "cases/CPP_068/requirement.txt",
+      "code": "cases/CPP_068/code/solution.cpp",
+      "acceptance": "acceptance/CPP_068.json"
+    },
+    {
+      "task_id": "CPP/69",
+      "requirement": "cases/CPP_069/requirement.txt",
+      "code": "cases/CPP_069/code/solution.cpp",
+      "acceptance": "acceptance/CPP_069.json"
+    },
+    {
+      "task_id": "CPP/70",
+      "requirement": "cases/CPP_070/requirement.txt",
+      "code": "cases/CPP_070/code/solution.cpp",
+      "acceptance": "acceptance/CPP_070.json"
+    },
+    {
+      "task_id": "CPP/71",
+      "requirement": "cases/CPP_071/requirement.txt",
+      "code": "cases/CPP_071/code/solution.cpp",
+      "acceptance": "acceptance/CPP_071.json"
+    },
+    {
+      "task_id": "CPP/72",
+      "requirement": "cases/CPP_072/requirement.txt",
+      "code": "cases/CPP_072/code/solution.cpp",
+      "acceptance": "acceptance/CPP_072.json"
+    },
+    {
+      "task_id": "CPP/73",
+      "requirement": "cases/CPP_073/requirement.txt",
+      "code": "cases/CPP_073/code/solution.cpp",
+      "acceptance": "acceptance/CPP_073.json"
+    },
+    {
+      "task_id": "CPP/74",
+      "requirement": "cases/CPP_074/requirement.txt",
+      "code": "cases/CPP_074/code/solution.cpp",
+      "acceptance": "acceptance/CPP_074.json"
+    },
+    {
+      "task_id": "CPP/75",
+      "requirement": "cases/CPP_075/requirement.txt",
+      "code": "cases/CPP_075/code/solution.cpp",
+      "acceptance": "acceptance/CPP_075.json"
+    },
+    {
+      "task_id": "CPP/76",
+      "requirement": "cases/CPP_076/requirement.txt",
+      "code": "cases/CPP_076/code/solution.cpp",
+      "acceptance": "acceptance/CPP_076.json"
+    },
+    {
+      "task_id": "CPP/77",
+      "requirement": "cases/CPP_077/requirement.txt",
+      "code": "cases/CPP_077/code/solution.cpp",
+      "acceptance": "acceptance/CPP_077.json"
+    },
+    {
+      "task_id": "CPP/78",
+      "requirement": "cases/CPP_078/requirement.txt",
+      "code": "cases/CPP_078/code/solution.cpp",
+      "acceptance": "acceptance/CPP_078.json"
+    },
+    {
+      "task_id": "CPP/79",
+      "requirement": "cases/CPP_079/requirement.txt",
+      "code": "cases/CPP_079/code/solution.cpp",
+      "acceptance": "acceptance/CPP_079.json"
+    },
+    {
+      "task_id": "CPP/80",
+      "requirement": "cases/CPP_080/requirement.txt",
+      "code": "cases/CPP_080/code/solution.cpp",
+      "acceptance": "acceptance/CPP_080.json"
+    },
+    {
+      "task_id": "CPP/81",
+      "requirement": "cases/CPP_081/requirement.txt",
+      "code": "cases/CPP_081/code/solution.cpp",
+      "acceptance": "acceptance/CPP_081.json"
+    },
+    {
+      "task_id": "CPP/82",
+      "requirement": "cases/CPP_082/requirement.txt",
+      "code": "cases/CPP_082/code/solution.cpp",
+      "acceptance": "acceptance/CPP_082.json"
+    },
+    {
+      "task_id": "CPP/83",
+      "requirement": "cases/CPP_083/requirement.txt",
+      "code": "cases/CPP_083/code/solution.cpp",
+      "acceptance": "acceptance/CPP_083.json"
+    },
+    {
+      "task_id": "CPP/84",
+      "requirement": "cases/CPP_084/requirement.txt",
+      "code": "cases/CPP_084/code/solution.cpp",
+      "acceptance": "acceptance/CPP_084.json"
+    },
+    {
+      "task_id": "CPP/85",
+      "requirement": "cases/CPP_085/requirement.txt",
+      "code": "cases/CPP_085/code/solution.cpp",
+      "acceptance": "acceptance/CPP_085.json"
+    },
+    {
+      "task_id": "CPP/86",
+      "requirement": "cases/CPP_086/requirement.txt",
+      "code": "cases/CPP_086/code/solution.cpp",
+      "acceptance": "acceptance/CPP_086.json"
+    },
+    {
+      "task_id": "CPP/87",
+      "requirement": "cases/CPP_087/requirement.txt",
+      "code": "cases/CPP_087/code/solution.cpp",
+      "acceptance": "acceptance/CPP_087.json"
+    },
+    {
+      "task_id": "CPP/88",
+      "requirement": "cases/CPP_088/requirement.txt",
+      "code": "cases/CPP_088/code/solution.cpp",
+      "acceptance": "acceptance/CPP_088.json"
+    },
+    {
+      "task_id": "CPP/89",
+      "requirement": "cases/CPP_089/requirement.txt",
+      "code": "cases/CPP_089/code/solution.cpp",
+      "acceptance": "acceptance/CPP_089.json"
+    },
+    {
+      "task_id": "CPP/90",
+      "requirement": "cases/CPP_090/requirement.txt",
+      "code": "cases/CPP_090/code/solution.cpp",
+      "acceptance": "acceptance/CPP_090.json"
+    },
+    {
+      "task_id": "CPP/91",
+      "requirement": "cases/CPP_091/requirement.txt",
+      "code": "cases/CPP_091/code/solution.cpp",
+      "acceptance": "acceptance/CPP_091.json"
+    },
+    {
+      "task_id": "CPP/92",
+      "requirement": "cases/CPP_092/requirement.txt",
+      "code": "cases/CPP_092/code/solution.cpp",
+      "acceptance": "acceptance/CPP_092.json"
+    },
+    {
+      "task_id": "CPP/93",
+      "requirement": "cases/CPP_093/requirement.txt",
+      "code": "cases/CPP_093/code/solution.cpp",
+      "acceptance": "acceptance/CPP_093.json"
+    },
+    {
+      "task_id": "CPP/94",
+      "requirement": "cases/CPP_094/requirement.txt",
+      "code": "cases/CPP_094/code/solution.cpp",
+      "acceptance": "acceptance/CPP_094.json"
+    },
+    {
+      "task_id": "CPP/95",
+      "requirement": "cases/CPP_095/requirement.txt",
+      "code": "cases/CPP_095/code/solution.cpp",
+      "acceptance": "acceptance/CPP_095.json"
+    },
+    {
+      "task_id": "CPP/96",
+      "requirement": "cases/CPP_096/requirement.txt",
+      "code": "cases/CPP_096/code/solution.cpp",
+      "acceptance": "acceptance/CPP_096.json"
+    },
+    {
+      "task_id": "CPP/97",
+      "requirement": "cases/CPP_097/requirement.txt",
+      "code": "cases/CPP_097/code/solution.cpp",
+      "acceptance": "acceptance/CPP_097.json"
+    },
+    {
+      "task_id": "CPP/98",
+      "requirement": "cases/CPP_098/requirement.txt",
+      "code": "cases/CPP_098/code/solution.cpp",
+      "acceptance": "acceptance/CPP_098.json"
+    },
+    {
+      "task_id": "CPP/99",
+      "requirement": "cases/CPP_099/requirement.txt",
+      "code": "cases/CPP_099/code/solution.cpp",
+      "acceptance": "acceptance/CPP_099.json"
+    },
+    {
+      "task_id": "CPP/100",
+      "requirement": "cases/CPP_100/requirement.txt",
+      "code": "cases/CPP_100/code/solution.cpp",
+      "acceptance": "acceptance/CPP_100.json"
+    },
+    {
+      "task_id": "CPP/101",
+      "requirement": "cases/CPP_101/requirement.txt",
+      "code": "cases/CPP_101/code/solution.cpp",
+      "acceptance": "acceptance/CPP_101.json"
+    },
+    {
+      "task_id": "CPP/102",
+      "requirement": "cases/CPP_102/requirement.txt",
+      "code": "cases/CPP_102/code/solution.cpp",
+      "acceptance": "acceptance/CPP_102.json"
+    },
+    {
+      "task_id": "CPP/103",
+      "requirement": "cases/CPP_103/requirement.txt",
+      "code": "cases/CPP_103/code/solution.cpp",
+      "acceptance": "acceptance/CPP_103.json"
+    },
+    {
+      "task_id": "CPP/104",
+      "requirement": "cases/CPP_104/requirement.txt",
+      "code": "cases/CPP_104/code/solution.cpp",
+      "acceptance": "acceptance/CPP_104.json"
+    },
+    {
+      "task_id": "CPP/105",
+      "requirement": "cases/CPP_105/requirement.txt",
+      "code": "cases/CPP_105/code/solution.cpp",
+      "acceptance": "acceptance/CPP_105.json"
+    },
+    {
+      "task_id": "CPP/106",
+      "requirement": "cases/CPP_106/requirement.txt",
+      "code": "cases/CPP_106/code/solution.cpp",
+      "acceptance": "acceptance/CPP_106.json"
+    },
+    {
+      "task_id": "CPP/107",
+      "requirement": "cases/CPP_107/requirement.txt",
+      "code": "cases/CPP_107/code/solution.cpp",
+      "acceptance": "acceptance/CPP_107.json"
+    },
+    {
+      "task_id": "CPP/108",
+      "requirement": "cases/CPP_108/requirement.txt",
+      "code": "cases/CPP_108/code/solution.cpp",
+      "acceptance": "acceptance/CPP_108.json"
+    },
+    {
+      "task_id": "CPP/109",
+      "requirement": "cases/CPP_109/requirement.txt",
+      "code": "cases/CPP_109/code/solution.cpp",
+      "acceptance": "acceptance/CPP_109.json"
+    },
+    {
+      "task_id": "CPP/110",
+      "requirement": "cases/CPP_110/requirement.txt",
+      "code": "cases/CPP_110/code/solution.cpp",
+      "acceptance": "acceptance/CPP_110.json"
+    },
+    {
+      "task_id": "CPP/111",
+      "requirement": "cases/CPP_111/requirement.txt",
+      "code": "cases/CPP_111/code/solution.cpp",
+      "acceptance": "acceptance/CPP_111.json"
+    },
+    {
+      "task_id": "CPP/112",
+      "requirement": "cases/CPP_112/requirement.txt",
+      "code": "cases/CPP_112/code/solution.cpp",
+      "acceptance": "acceptance/CPP_112.json"
+    },
+    {
+      "task_id": "CPP/113",
+      "requirement": "cases/CPP_113/requirement.txt",
+      "code": "cases/CPP_113/code/solution.cpp",
+      "acceptance": "acceptance/CPP_113.json"
+    },
+    {
+      "task_id": "CPP/114",
+      "requirement": "cases/CPP_114/requirement.txt",
+      "code": "cases/CPP_114/code/solution.cpp",
+      "acceptance": "acceptance/CPP_114.json"
+    },
+    {
+      "task_id": "CPP/115",
+      "requirement": "cases/CPP_115/requirement.txt",
+      "code": "cases/CPP_115/code/solution.cpp",
+      "acceptance": "acceptance/CPP_115.json"
+    },
+    {
+      "task_id": "CPP/116",
+      "requirement": "cases/CPP_116/requirement.txt",
+      "code": "cases/CPP_116/code/solution.cpp",
+      "acceptance": "acceptance/CPP_116.json"
+    },
+    {
+      "task_id": "CPP/117",
+      "requirement": "cases/CPP_117/requirement.txt",
+      "code": "cases/CPP_117/code/solution.cpp",
+      "acceptance": "acceptance/CPP_117.json"
+    },
+    {
+      "task_id": "CPP/118",
+      "requirement": "cases/CPP_118/requirement.txt",
+      "code": "cases/CPP_118/code/solution.cpp",
+      "acceptance": "acceptance/CPP_118.json"
+    },
+    {
+      "task_id": "CPP/119",
+      "requirement": "cases/CPP_119/requirement.txt",
+      "code": "cases/CPP_119/code/solution.cpp",
+      "acceptance": "acceptance/CPP_119.json"
+    },
+    {
+      "task_id": "CPP/120",
+      "requirement": "cases/CPP_120/requirement.txt",
+      "code": "cases/CPP_120/code/solution.cpp",
+      "acceptance": "acceptance/CPP_120.json"
+    },
+    {
+      "task_id": "CPP/121",
+      "requirement": "cases/CPP_121/requirement.txt",
+      "code": "cases/CPP_121/code/solution.cpp",
+      "acceptance": "acceptance/CPP_121.json"
+    },
+    {
+      "task_id": "CPP/122",
+      "requirement": "cases/CPP_122/requirement.txt",
+      "code": "cases/CPP_122/code/solution.cpp",
+      "acceptance": "acceptance/CPP_122.json"
+    },
+    {
+      "task_id": "CPP/123",
+      "requirement": "cases/CPP_123/requirement.txt",
+      "code": "cases/CPP_123/code/solution.cpp",
+      "acceptance": "acceptance/CPP_123.json"
+    },
+    {
+      "task_id": "CPP/124",
+      "requirement": "cases/CPP_124/requirement.txt",
+      "code": "cases/CPP_124/code/solution.cpp",
+      "acceptance": "acceptance/CPP_124.json"
+    },
+    {
+      "task_id": "CPP/125",
+      "requirement": "cases/CPP_125/requirement.txt",
+      "code": "cases/CPP_125/code/solution.cpp",
+      "acceptance": "acceptance/CPP_125.json"
+    },
+    {
+      "task_id": "CPP/126",
+      "requirement": "cases/CPP_126/requirement.txt",
+      "code": "cases/CPP_126/code/solution.cpp",
+      "acceptance": "acceptance/CPP_126.json"
+    },
+    {
+      "task_id": "CPP/127",
+      "requirement": "cases/CPP_127/requirement.txt",
+      "code": "cases/CPP_127/code/solution.cpp",
+      "acceptance": "acceptance/CPP_127.json"
+    },
+    {
+      "task_id": "CPP/128",
+      "requirement": "cases/CPP_128/requirement.txt",
+      "code": "cases/CPP_128/code/solution.cpp",
+      "acceptance": "acceptance/CPP_128.json"
+    },
+    {
+      "task_id": "CPP/129",
+      "requirement": "cases/CPP_129/requirement.txt",
+      "code": "cases/CPP_129/code/solution.cpp",
+      "acceptance": "acceptance/CPP_129.json"
+    },
+    {
+      "task_id": "CPP/130",
+      "requirement": "cases/CPP_130/requirement.txt",
+      "code": "cases/CPP_130/code/solution.cpp",
+      "acceptance": "acceptance/CPP_130.json"
+    },
+    {
+      "task_id": "CPP/131",
+      "requirement": "cases/CPP_131/requirement.txt",
+      "code": "cases/CPP_131/code/solution.cpp",
+      "acceptance": "acceptance/CPP_131.json"
+    },
+    {
+      "task_id": "CPP/132",
+      "requirement": "cases/CPP_132/requirement.txt",
+      "code": "cases/CPP_132/code/solution.cpp",
+      "acceptance": "acceptance/CPP_132.json"
+    },
+    {
+      "task_id": "CPP/133",
+      "requirement": "cases/CPP_133/requirement.txt",
+      "code": "cases/CPP_133/code/solution.cpp",
+      "acceptance": "acceptance/CPP_133.json"
+    },
+    {
+      "task_id": "CPP/134",
+      "requirement": "cases/CPP_134/requirement.txt",
+      "code": "cases/CPP_134/code/solution.cpp",
+      "acceptance": "acceptance/CPP_134.json"
+    },
+    {
+      "task_id": "CPP/135",
+      "requirement": "cases/CPP_135/requirement.txt",
+      "code": "cases/CPP_135/code/solution.cpp",
+      "acceptance": "acceptance/CPP_135.json"
+    },
+    {
+      "task_id": "CPP/136",
+      "requirement": "cases/CPP_136/requirement.txt",
+      "code": "cases/CPP_136/code/solution.cpp",
+      "acceptance": "acceptance/CPP_136.json"
+    },
+    {
+      "task_id": "CPP/137",
+      "requirement": "cases/CPP_137/requirement.txt",
+      "code": "cases/CPP_137/code/solution.cpp",
+      "acceptance": "acceptance/CPP_137.json"
+    },
+    {
+      "task_id": "CPP/138",
+      "requirement": "cases/CPP_138/requirement.txt",
+      "code": "cases/CPP_138/code/solution.cpp",
+      "acceptance": "acceptance/CPP_138.json"
+    },
+    {
+      "task_id": "CPP/139",
+      "requirement": "cases/CPP_139/requirement.txt",
+      "code": "cases/CPP_139/code/solution.cpp",
+      "acceptance": "acceptance/CPP_139.json"
+    },
+    {
+      "task_id": "CPP/140",
+      "requirement": "cases/CPP_140/requirement.txt",
+      "code": "cases/CPP_140/code/solution.cpp",
+      "acceptance": "acceptance/CPP_140.json"
+    },
+    {
+      "task_id": "CPP/141",
+      "requirement": "cases/CPP_141/requirement.txt",
+      "code": "cases/CPP_141/code/solution.cpp",
+      "acceptance": "acceptance/CPP_141.json"
+    },
+    {
+      "task_id": "CPP/142",
+      "requirement": "cases/CPP_142/requirement.txt",
+      "code": "cases/CPP_142/code/solution.cpp",
+      "acceptance": "acceptance/CPP_142.json"
+    },
+    {
+      "task_id": "CPP/143",
+      "requirement": "cases/CPP_143/requirement.txt",
+      "code": "cases/CPP_143/code/solution.cpp",
+      "acceptance": "acceptance/CPP_143.json"
+    },
+    {
+      "task_id": "CPP/144",
+      "requirement": "cases/CPP_144/requirement.txt",
+      "code": "cases/CPP_144/code/solution.cpp",
+      "acceptance": "acceptance/CPP_144.json"
+    },
+    {
+      "task_id": "CPP/145",
+      "requirement": "cases/CPP_145/requirement.txt",
+      "code": "cases/CPP_145/code/solution.cpp",
+      "acceptance": "acceptance/CPP_145.json"
+    },
+    {
+      "task_id": "CPP/146",
+      "requirement": "cases/CPP_146/requirement.txt",
+      "code": "cases/CPP_146/code/solution.cpp",
+      "acceptance": "acceptance/CPP_146.json"
+    },
+    {
+      "task_id": "CPP/147",
+      "requirement": "cases/CPP_147/requirement.txt",
+      "code": "cases/CPP_147/code/solution.cpp",
+      "acceptance": "acceptance/CPP_147.json"
+    },
+    {
+      "task_id": "CPP/148",
+      "requirement": "cases/CPP_148/requirement.txt",
+      "code": "cases/CPP_148/code/solution.cpp",
+      "acceptance": "acceptance/CPP_148.json"
+    },
+    {
+      "task_id": "CPP/149",
+      "requirement": "cases/CPP_149/requirement.txt",
+      "code": "cases/CPP_149/code/solution.cpp",
+      "acceptance": "acceptance/CPP_149.json"
+    },
+    {
+      "task_id": "CPP/150",
+      "requirement": "cases/CPP_150/requirement.txt",
+      "code": "cases/CPP_150/code/solution.cpp",
+      "acceptance": "acceptance/CPP_150.json"
+    },
+    {
+      "task_id": "CPP/151",
+      "requirement": "cases/CPP_151/requirement.txt",
+      "code": "cases/CPP_151/code/solution.cpp",
+      "acceptance": "acceptance/CPP_151.json"
+    },
+    {
+      "task_id": "CPP/152",
+      "requirement": "cases/CPP_152/requirement.txt",
+      "code": "cases/CPP_152/code/solution.cpp",
+      "acceptance": "acceptance/CPP_152.json"
+    },
+    {
+      "task_id": "CPP/153",
+      "requirement": "cases/CPP_153/requirement.txt",
+      "code": "cases/CPP_153/code/solution.cpp",
+      "acceptance": "acceptance/CPP_153.json"
+    },
+    {
+      "task_id": "CPP/154",
+      "requirement": "cases/CPP_154/requirement.txt",
+      "code": "cases/CPP_154/code/solution.cpp",
+      "acceptance": "acceptance/CPP_154.json"
+    },
+    {
+      "task_id": "CPP/155",
+      "requirement": "cases/CPP_155/requirement.txt",
+      "code": "cases/CPP_155/code/solution.cpp",
+      "acceptance": "acceptance/CPP_155.json"
+    },
+    {
+      "task_id": "CPP/156",
+      "requirement": "cases/CPP_156/requirement.txt",
+      "code": "cases/CPP_156/code/solution.cpp",
+      "acceptance": "acceptance/CPP_156.json"
+    },
+    {
+      "task_id": "CPP/157",
+      "requirement": "cases/CPP_157/requirement.txt",
+      "code": "cases/CPP_157/code/solution.cpp",
+      "acceptance": "acceptance/CPP_157.json"
+    },
+    {
+      "task_id": "CPP/158",
+      "requirement": "cases/CPP_158/requirement.txt",
+      "code": "cases/CPP_158/code/solution.cpp",
+      "acceptance": "acceptance/CPP_158.json"
+    },
+    {
+      "task_id": "CPP/159",
+      "requirement": "cases/CPP_159/requirement.txt",
+      "code": "cases/CPP_159/code/solution.cpp",
+      "acceptance": "acceptance/CPP_159.json"
+    },
+    {
+      "task_id": "CPP/160",
+      "requirement": "cases/CPP_160/requirement.txt",
+      "code": "cases/CPP_160/code/solution.cpp",
+      "acceptance": "acceptance/CPP_160.json"
+    },
+    {
+      "task_id": "CPP/161",
+      "requirement": "cases/CPP_161/requirement.txt",
+      "code": "cases/CPP_161/code/solution.cpp",
+      "acceptance": "acceptance/CPP_161.json"
+    },
+    {
+      "task_id": "CPP/162",
+      "requirement": "cases/CPP_162/requirement.txt",
+      "code": "cases/CPP_162/code/solution.cpp",
+      "acceptance": "acceptance/CPP_162.json"
+    },
+    {
+      "task_id": "CPP/163",
+      "requirement": "cases/CPP_163/requirement.txt",
+      "code": "cases/CPP_163/code/solution.cpp",
+      "acceptance": "acceptance/CPP_163.json"
+    }
+  ]
+}
