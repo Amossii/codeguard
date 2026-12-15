@@ -16,6 +16,7 @@ from app.agent.interactions import InteractionReply
 from app.agent.model_probe import allow_probe_host, probe_model, resolve_probe
 from app.agent.model_settings import ModelSettings, capture_runtime
 from app.agent.opencode import sse, workspace
+from app.reports.artifacts import existing_artifact
 from app.sandbox.containers import SandboxManager
 from app.state import TERMINAL_STATUSES, StateStore, project_identity
 from app.workflow.scheduling import AdmissionError
@@ -334,7 +335,7 @@ async def project_lifecycle(project_id: str, action: str):
 async def artifact_file(task_id: str, artifact: str):
     if not re.fullmatch('[a-f0-9]{32}', task_id) or artifact not in ('report.json', 'report.md', 'summary.json', 'summary.md', 'changes.diff', 'delivery-files.json', 'original-requirements.md'):
         raise HTTPException(404, '产物不存在')
-    file = ARTIFACTS / task_id / artifact
+    file = existing_artifact(ARTIFACTS / task_id, artifact)
     if not file.is_file():
         raise HTTPException(404, '产物不存在')
     return FileResponse(file)

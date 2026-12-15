@@ -4,6 +4,7 @@ import json
 from pathlib import PurePosixPath
 
 from app.agent.opencode import sse
+from app.reports.artifacts import artifact_path, initialize_artifacts
 
 PHASE_LABELS = {'source': '获取代码', 'execution': 'OpenCode 自主检测修复', 'delivery': 'Git 交付'}
 
@@ -12,6 +13,7 @@ class TaskProgress:
     # 输入持久存储、任务身份和产物目录；状态用于工具去重、日志预算及已确认文件集合。
     def __init__(self, store, task_id, project_id, folder):
         self.store, self.task_id, self.folder = store, task_id, folder
+        initialize_artifacts(folder)
         store.create_progress(task_id, project_id)
         self.tools = {}
         self.files = {}
@@ -25,7 +27,7 @@ class TaskProgress:
     # 输入平台事件；输出 SSE 帧；先事务落盘，再由独立订阅接口读取。
     def emit(self, kind, data):
         row = self.store.publish(self.task_id, kind, data)
-        with (self.folder / 'events.jsonl').open('a') as file:
+        with (artifact_path(self.folder, 'events.jsonl')).open('a') as file:
             file.write(json.dumps(row, ensure_ascii=False) + '\n')
         return sse(kind, row)
 
@@ -41,12 +43,12 @@ class TaskProgress:
             return
         data = (json.dumps({'role': 'codeguard', 'frame': frame}, ensure_ascii=False) + '\n').encode()
         if self.raw_size + len(data) <= 32 * 1024 * 1024:
-            with (self.folder / 'raw-opencode.jsonl').open('ab') as file:
+            with (artifact_path(self.folder, 'raw-opencode.jsonl')).open('ab') as file:
                 file.write(data)
             self.raw_size += len(data)
         else:
             self.raw_truncated = True
-            with (self.folder / 'raw-opencode.jsonl').open('ab') as file:
+            with (artifact_path(self.folder, 'raw-opencode.jsonl')).open('ab') as file:
                 file.write(b'{"truncated":true,"reason":"raw log budget exceeded"}\n')
 
     # 输入工具路径；输出 source/tests/build 下完整相对路径；不公开宿主机或容器绝对路径。

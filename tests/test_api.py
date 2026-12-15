@@ -219,6 +219,31 @@ class ApiTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual((await self.client.get(f'/tasks/{task_id}/raw-opencode.jsonl')).status_code, 404)
                 self.assertEqual((await self.client.get(f'/tasks/{task_id}/verification.json')).status_code, 404)
 
+    # 新布局沿用原下载 URL；优先新文件，回退旧文件，内部日志仍不公开。
+    async def test_classified_artifacts_keep_download_urls(self):
+        with tempfile.TemporaryDirectory() as directory:
+            artifacts = Path(directory)
+            task_id = 'b' * 32
+            folder = artifacts / task_id
+            for group in ('results', 'requirements', 'workspace', 'execution'):
+                (folder / group).mkdir(parents=True)
+            names = {'report.json': 'results', 'report.md': 'results',
+                     'summary.json': 'results', 'summary.md': 'results',
+                     'changes.diff': 'results', 'delivery-files.json': 'workspace',
+                     'original-requirements.md': 'requirements'}
+            with patch.object(main, 'ARTIFACTS', artifacts):
+                for name, group in names.items():
+                    with self.subTest(name=name):
+                        current = folder / group / name
+                        current.write_text('new artifact')
+                        (folder / name).write_text('legacy artifact')
+                        url = f'/tasks/{task_id}/{name}'
+                        self.assertEqual((await self.client.get(url)).text, 'new artifact')
+                        current.unlink()
+                        self.assertEqual((await self.client.get(url)).text, 'legacy artifact')
+                (folder / 'execution/raw-opencode.jsonl').write_text('private')
+                self.assertEqual((await self.client.get(f'/tasks/{task_id}/raw-opencode.jsonl')).status_code, 404)
+
     # 回答只能提交到活跃任务的待答问题；重复提交、越界选项、终态和空白均拒绝。
     async def test_interaction_reply_api(self):
         created = (await self.client.post('/tasks', json={'directory': 'copy', 'interactive': True})).json()

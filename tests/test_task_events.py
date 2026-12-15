@@ -46,7 +46,7 @@ class TaskEventTests(unittest.TestCase):
         self.assertEqual(self.store.progress('task')['active_operations'], {})
         self.assertEqual(self.store.progress('task')['changed_files'], {})
         self.assertNotIn('SECRET', json.dumps(self.store.events('task')))
-        self.assertIn('SECRET', (self.root / 'raw-opencode.jsonl').read_text())
+        self.assertIn('SECRET', (self.root / 'execution/raw-opencode.jsonl').read_text())
 
     # bash 命令进入实时操作和持久事件，编辑正文及命令输出仍然不公开。
     def test_bash_command_is_visible_in_snapshot_and_events(self):
@@ -123,7 +123,7 @@ class TaskEventTests(unittest.TestCase):
         self.progress.adapt(self.tool('running'))
         self.progress.adapt(self.tool('running'))
         self.assertTrue(self.progress.raw_truncated)
-        self.assertEqual(len((self.root / 'raw-opencode.jsonl').read_text().splitlines()), 1)
+        self.assertEqual(len((self.root / 'execution/raw-opencode.jsonl').read_text().splitlines()), 1)
         self.progress.finish_turn()
         self.assertEqual(self.store.progress('task')['active_operations'], {})
         self.assertEqual(self.store.progress('task')['status'], 'accepted')

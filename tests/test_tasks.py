@@ -75,23 +75,29 @@ class WorkflowTests(unittest.IsolatedAsyncioTestCase):
                 frames = [frame async for frame in runner.run('task', source, requirement='fix', original_requirements=original_requirements, project_id='p', timeout_seconds=0.02 if timeout else 10,
                                                                            repository_url='https://example.com/repo.git' if remote else None)]
             folder = root / 'artifacts/task'
-            report = json.loads((folder / 'report.json').read_text())
+            report = json.loads((folder / 'results/report.json').read_text())
             self.assertIn('task_completed', frames[-1])
             with store.connect() as db:
                 self.assertEqual(db.execute('SELECT state FROM tasks WHERE task_id=?', ('task',)).fetchone()[0], report['state'])
-            self.assertTrue((folder / 'summary.json').exists())
-            self.assertTrue((folder / 'summary.md').exists())
+            self.assertTrue((folder / 'results/summary.json').exists())
+            self.assertEqual({p.name for p in folder.iterdir()},
+                             {'README.md', 'results', 'requirements', 'workspace', 'execution'})
+            self.assertIn('不代表后端独立验收', (folder / 'README.md').read_text())
+            with store.connect() as db:
+                self.assertEqual(db.execute('SELECT report FROM tasks WHERE task_id=?', ('task',)).fetchone()[0],
+                                 str(folder / 'results/report.json'))
+            self.assertTrue((folder / 'results/summary.md').exists())
             if report.get('agent_report'):
-                self.assertIn('必需检查', (folder / 'summary.md').read_text())
-            self.assertTrue((folder / 'report.md').exists())
+                self.assertIn('必需检查', (folder / 'results/summary.md').read_text())
+            self.assertTrue((folder / 'results/report.md').exists())
             if original_requirements and report.get('original_requirement_checks'):
-                original = (folder / 'original-requirements.md').read_text()
+                original = (folder / 'requirements/original-requirements.md').read_text()
                 self.assertIn('修改前', original)
                 self.assertIn('未实现', original)
             elif not original_requirements:
-                self.assertFalse((folder / 'original-requirements.md').exists())
+                self.assertFalse((folder / 'requirements/original-requirements.md').exists())
             if not collect_failure:
-                self.assertTrue((folder / 'candidate/new.cc').exists())
+                self.assertTrue((folder / 'workspace/candidate/new.cc').exists())
             return report, contexts
 
     async def test_unresolved_continues_same_session(self):
@@ -230,10 +236,10 @@ class WorkflowTests(unittest.IsolatedAsyncioTestCase):
                 job.cancel()
                 with self.assertRaises(asyncio.CancelledError):
                     await job
-            report = json.loads((root / 'artifacts/task/report.json').read_text())
+            report = json.loads((root / 'artifacts/task/results/report.json').read_text())
             self.assertEqual(report['state'], 'cancelled')
             self.assertEqual(manager.store.progress('task')['status'], 'cancelled')
-            self.assertTrue((root / 'artifacts/task/candidate/a.py').exists())
+            self.assertTrue((root / 'artifacts/task/workspace/candidate/a.py').exists())
 
 
     # 同会话修复需求缺口；初始未完成证据冻结，最终状态统一进入问题摘要。

@@ -35,7 +35,7 @@ def summary_markdown(summary):
         return re.sub(r'([\\`*_\[\]|])', r'\\\1', value)
 
     lines = ['# 问题与修复结果', '', '任务：' + cell(summary.get('task_id') or ''), '']
-    lines.extend(['工程结论由 OpenCode 评估；后端保存与展示。', ''])
+    lines.extend(['工程结论（需求、修复状态和测试结果解释）由 OpenCode 评估；后端记录任务状态、收集源码并生成报告，不代表独立验收。', ''])
     if summary.get('collection_error'):
         lines.extend(['候选导出失败，尚无完整可交付候选：' + cell(summary['collection_error']), ''])
     elif summary.get('stop_reason') == 'delivery_failed':
@@ -102,4 +102,4 @@ def requirements_markdown(report):
 def original_requirements_markdown(report):
     initial = dict(report, requirement_checks=report['original_requirement_checks'], requirements_current=True)
     text = requirements_markdown(initial).replace('## 需求校核', '# 原始需求检查结果', 1)
-    return text + '\n\n以上状态针对修改前的 baseline；最终修复情况见 summary.json / summary.md 的 issues。\n'
+    return text + '\n\n以上状态针对修改前的 baseline；最终修复情况见 ../results/summary.json / ../results/summary.md 的 issues。\n'

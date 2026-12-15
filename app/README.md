@@ -52,3 +52,18 @@ HTTP 请求由 `main.py` 接收，交给 `workflow/task_service.py` 创建后台
 - `agent/opencode.py` 中的项目根目录仍指向仓库根部；`opencode_tmp/`、`artifacts/`、`prompts/workflow.md` 的位置不变。
 - 镜像构建将 `workspace/file_policy.py` 复制到容器可信运行目录，容器内 `/opt/codeguard/file_policy.py` 的位置不变。
 - 实验冻结代码摘要使用递归扫描 `app/**/*.py`，包括所有子包；旧实验哈希不能与整理后的代码混作同一实验。
+
+## 任务产物布局
+
+新任务的 `artifacts/<task_id>/` 按用途分类，根目录的 `README.md` 提供导航及结论来源说明：
+
+| 目录 | 内容 |
+| --- | --- |
+| `results/` | `summary.json/md`、`report.json/md`、`changes.diff` |
+| `requirements/` | `original-requirements.md`、`requirement-checks.json` |
+| `workspace/` | `request.json`、`baseline/`、`candidate/`、`delivery-files.json` |
+| `execution/` | `agent-turn-N.json`、`tool-calls.json`、`events.jsonl`、`raw-opencode.jsonl` |
+
+路径映射统一在 `reports/artifacts.py`。原下载 URL 保持不变，后端优先读取新布局，再回退到历史任务的根目录文件；不会迁移旧产物，也不会公开执行日志或源码目录。
+
+报告中的需求、修复状态和测试结果解释由 Agent 评估；后端负责生命周期记录、引用与位置校验、源码收集、差异计算和报告整理。`completed`、`fixed=true` 或 `tests=passed` 不代表后端独立验收。

@@ -10,6 +10,7 @@ import anyio
 
 from app.agent.interactions import handle_question, question_properties
 from app.agent.opencode import PROJECT_ROOT, structured_result
+from app.reports.artifacts import artifact_path
 from app.reports.summary_report import (
     build_summary,
     original_requirements_markdown,
@@ -127,7 +128,7 @@ class TaskRunner:
         session_id, previous, invalid_reports, stagnant = None, None, 0, 0
         connection_failures = 0
         calls = {}
-        manager.store.task(task_id, project_id, 'running', str(folder / 'report.json'))
+        manager.store.task(task_id, project_id, 'running', str(artifact_path(folder, 'report.json')))
 
         # 输入辅助收尾动作；失败独立记录，不阻止其他产物和终态保存。
         def record_error(name, exc):
@@ -147,8 +148,8 @@ class TaskRunner:
                 report['container_id'] = manager.store.get(project_id)['container_id']
                 root, baseline = await manager.prepare_code(project_id, task_id, snapshot(path))
                 report['container_workdir'], progress.root = root, root
-                write_snapshot(baseline, folder / 'baseline')
-                save(folder / 'request.json', {'requirement': requirement, 'original_requirements': original_requirements, 'max_rounds': max_rounds,
+                write_snapshot(baseline, artifact_path(folder, 'baseline'))
+                save(artifact_path(folder, 'request.json'), {'requirement': requirement, 'original_requirements': original_requirements, 'max_rounds': max_rounds,
                      'timeout_seconds': timeout_seconds, 'interactive': interactive,
                      'repository_url': repository_url, 'baseline': hashes(baseline)})
                 await manager.autonomous_permissions(project_id, root)
@@ -195,8 +196,8 @@ class TaskRunner:
                         if session_id:
                             report['session_id'] = session_id
                         progress.finish_turn()
-                        save(folder / f'agent-turn-{progress.round}.json', result)
-                        save(folder / 'tool-calls.json', list(calls.values()))
+                        save(artifact_path(folder, f'agent-turn-{progress.round}.json'), result)
+                        save(artifact_path(folder, 'tool-calls.json'), list(calls.values()))
                     if connection_error is not None:
                         connection_failures += 1
                         if connection_failures >= 3 or session_id is None:
@@ -210,7 +211,7 @@ class TaskRunner:
                         candidate_check = await manager.collect(project_id, root + '/source') if report['requirement_provided'] else None
                         validate_requirements(value, report, baseline, candidate_check)
                         if report['requirement_provided']:
-                            (folder / 'original-requirements.md').write_text(original_requirements_markdown(report))
+                            artifact_path(folder, 'original-requirements.md').write_text(original_requirements_markdown(report))
                     except ValueError as exc:
                         invalid_reports += 1
                         if invalid_reports >= 3:
@@ -226,7 +227,7 @@ class TaskRunner:
                     yield progress.emit('finding_updated', {'findings': report['agent_report']['issues'], 'round': progress.round})
                     yield progress.emit('validation_result', {'environment': value.environment_status,
                         'static': value.static_checks.status, 'tests': value.tests.status, 'round': progress.round})
-                    save(folder / 'report.json', report)
+                    save(artifact_path(folder, 'report.json'), report)
                     if not unresolved(value):
                         report.update(state='completed', stop_reason='agent_completed')
                         break
@@ -282,11 +283,11 @@ class TaskRunner:
                         candidate = await manager.collect(project_id, root + '/source')
                         candidate = delivery_files(baseline, candidate)
                         progress.reconcile(baseline, candidate)
-                        write_snapshot(candidate, folder / 'candidate')
-                        write_patch(baseline, candidate, folder / 'changes.diff')
+                        write_snapshot(candidate, artifact_path(folder, 'candidate'))
+                        write_patch(baseline, candidate, artifact_path(folder, 'changes.diff'))
                         changed = sorted(name for name in baseline.keys() | candidate.keys()
                                          if baseline.get(name) != candidate.get(name))
-                        save(folder / 'delivery-files.json', {'files': changed,
+                        save(artifact_path(folder, 'delivery-files.json'), {'files': changed,
                              'bytes': sum(len(candidate.get(name, b'')) for name in changed)})
                     except Exception as exc:  # noqa: BLE001 — 生命周期边界必须独立保留结果
                         report['collection_error'] = str(exc)
@@ -303,20 +304,20 @@ class TaskRunner:
                 for name, data in [('report.json', report),
                                    ('requirement-checks.json', {'current': report['requirements_current'], 'checks': report['requirement_checks']})]:
                     try:
-                        save(folder / name, data)
+                        save(artifact_path(folder, name), data)
                     except Exception as exc:  # noqa: BLE001 — 生命周期边界必须独立保留结果
                         record_error(name, exc)
                 try:
                     summary = build_summary(report)
-                    save(folder / 'summary.json', summary)
-                    (folder / 'summary.md').write_text(summary_markdown(summary))
-                    (folder / 'report.md').write_text(summary_markdown(summary) + '\n' + report.get('agent_report', {}).get('changes', '')
+                    save(artifact_path(folder, 'summary.json'), summary)
+                    artifact_path(folder, 'summary.md').write_text(summary_markdown(summary))
+                    artifact_path(folder, 'report.md').write_text(summary_markdown(summary) + '\n' + report.get('agent_report', {}).get('changes', '')
                                                     + '\n' + report.get('error', report.get('agent_report', {}).get('reason', '')))
                 except Exception as exc:  # noqa: BLE001 — 生命周期边界必须独立保留结果
                     record_error('markdown', exc)
                 with suppress(Exception):
-                    save(folder / 'report.json', report)
-                manager.store.task(task_id, project_id, report['state'], str(folder / 'report.json'))
+                    save(artifact_path(folder, 'report.json'), report)
+                manager.store.task(task_id, project_id, report['state'], str(artifact_path(folder, 'report.json')))
                 attention = None
                 if report['state'] != 'completed' or report.get('lifecycle_errors') or (git_info and git_info['status'] == 'failed'):
                     attention = {'required': True, 'reason': report['stop_reason'],
